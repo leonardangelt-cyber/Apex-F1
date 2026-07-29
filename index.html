@@ -1,0 +1,1775 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>APEX/1 — F1 Companion</title>
+<meta name="description" content="F1 Kalender, Ergebnisse, Fahrer, Teams, Streckenkarte und News.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0A0C10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="APEX/1">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://commons.wikimedia.org">
+<link rel="preconnect" href="https://upload.wikimedia.org" crossorigin>
+<link rel="preconnect" href="https://api.jolpi.ca">
+<link rel="preconnect" href="https://api.openf1.org">
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,600;8..144,700;8..144,800&family=Titillium+Web:ital,wght@0,700;0,900;1,700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{
+  --font-ui:'Roboto Flex', system-ui, sans-serif;
+  --font-display:'Titillium Web', sans-serif;
+  --font-mono:'JetBrains Mono', monospace;
+  --r-xs:10px; --r-sm:14px; --r-md:18px; --r-lg:22px; --r-xl:30px; --r-full:999px;
+  --tabbar-h:64px;
+  --safe-b:env(safe-area-inset-bottom,0px);
+  --safe-t:env(safe-area-inset-top,0px);
+  --bg:#0B0D12; --card:#171A21; --card-2:#1D212A; --card-hi:#242A34; --outline:#242A33;
+  --text:#EDEFF2; --text-dim:#98A0AC; --text-faint:#5B6470;
+  --blue:#4C8DFF; --blue-dim:#1B2A45; --purple:#B295FF;
+  --success:#43D17E; --warning:#F0A63A; --danger:#F1596B; --gold:#E8B94D;
+  --shadow:0 1px 3px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.22);
+}
+body[data-theme="light"]{
+  --bg:#F5F6F8; --card:#FFFFFF; --card-2:#F1F3F5; --card-hi:#E9EBEF; --outline:#E2E5E9;
+  --text:#181B20; --text-dim:#5C6570; --text-faint:#89919C;
+  --blue:#2F6FE4; --blue-dim:#E4ECFC; --purple:#7C5CE0;
+  --success:#1F9D55; --warning:#B5750F; --danger:#D93A4A; --gold:#B7860B;
+  --shadow:0 1px 2px rgba(20,23,28,.06), 0 4px 14px rgba(20,23,28,.05);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui);min-height:100vh;overflow-x:hidden;transition:background .2s,color .2s;}
+button{font-family:var(--font-ui);}
+img{display:block;}
+::selection{background:var(--blue);color:#fff;}
+
+.appbar{padding:calc(12px + var(--safe-t)) 16px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:50;background:var(--bg);border-bottom:2px solid var(--blue-dim);}
+.appbar-left{display:flex;align-items:center;gap:10px;min-width:0;}
+.appbar-title{font-family:var(--font-display);font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.appbar-actions{display:flex;gap:2px;flex-shrink:0;}
+.icon-btn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;border:none;color:var(--text-dim);cursor:pointer;flex-shrink:0;}
+.icon-btn:active{background:var(--card);}
+.icon-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;}
+.icon-btn.on{color:var(--gold);}
+.back-btn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:transparent;border:none;color:var(--text);cursor:pointer;flex-shrink:0;}
+.back-btn svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.2;}
+
+.tabbar{position:fixed;left:0;right:0;bottom:0;height:calc(var(--tabbar-h) + var(--safe-b));padding-bottom:var(--safe-b);background:var(--card);border-top:1px solid var(--outline);display:flex;z-index:80;}
+.tabbar button{flex:1;background:var(--card);border:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--text-faint);font-size:10px;font-weight:700;cursor:pointer;}
+.tabbar button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;}
+.tabbar button.active{color:var(--blue);}
+body{padding-bottom:calc(var(--tabbar-h) + var(--safe-b) + 12px);}
+
+.page{display:none;}
+.page.active{display:block;animation:fadeIn .25s ease;}
+.page.slide-left{animation:slideFromRight .26s cubic-bezier(.2,.85,.25,1);}
+.page.slide-right{animation:slideFromLeft .26s cubic-bezier(.2,.85,.25,1);}
+@keyframes slideFromRight{from{transform:translateX(26px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes slideFromLeft{from{transform:translateX(-26px);opacity:0;}to{transform:translateX(0);opacity:1;}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
+.overlay-page{position:fixed;inset:0;z-index:150;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.85,.25,1);}
+.overlay-page.active{transform:translateY(0);}
+.overlay-page.stacked{z-index:170;}
+
+section, .content{padding:18px 18px 6px;}
+.section-title{font-family:var(--font-display);font-weight:700;font-size:17px;margin-bottom:4px;}
+.section-sub{color:var(--text-dim);font-size:12px;margin-bottom:14px;}
+.center-title{text-align:center;font-family:var(--font-display);font-weight:800;font-size:20px;margin:6px 0 18px;}
+.list-divider{display:flex;align-items:center;gap:12px;margin:22px 0 12px;color:var(--text-faint);font-size:11px;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.06em;}
+.list-divider::before,.list-divider::after{content:'';flex:1;height:1px;background:var(--outline);}
+.segmented{display:flex;border:1.5px solid var(--outline);border-radius:var(--r-full);padding:3px;background:var(--card);}
+.segmented button{flex:1;background:transparent;border:none;color:var(--text-dim);font-size:12px;font-weight:700;padding:9px 10px;border-radius:var(--r-full);cursor:pointer;transition:all .18s;}
+.segmented button.active{background:var(--card-hi);color:var(--text);box-shadow:0 0 0 1px var(--outline);}
+
+.race-card{background:var(--card);border-radius:var(--r-lg);padding:16px 16px 14px;margin-bottom:14px;box-shadow:var(--shadow);cursor:pointer;border:1px solid var(--outline);transition:transform .12s;}
+.race-card:active{background:var(--card-2);transform:scale(0.99);}
+.race-card-head{display:flex;align-items:center;gap:10px;margin-bottom:2px;}
+.round-badge{width:26px;height:26px;border-radius:50%;background:var(--card-hi);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-size:11px;font-weight:700;flex-shrink:0;}
+.flag-wrap{width:24px;height:16px;border-radius:3px;flex-shrink:0;background:var(--card-hi);overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:13px;}
+.flag-wrap img{width:100%;height:100%;object-fit:cover;}
+.race-card-title{font-weight:700;font-size:14.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.status-chip{font-family:var(--font-mono);font-size:10px;font-weight:700;padding:4px 10px;border-radius:var(--r-full);border:1px solid var(--outline);color:var(--text-dim);white-space:nowrap;}
+.status-chip.upcoming{color:var(--blue);border-color:var(--blue);background:var(--blue-dim);}
+.status-chip.live{color:var(--success);border-color:var(--success);background:rgba(67,209,126,.12);}
+.status-chip.done{color:var(--text-faint);}
+.race-card-date{font-family:var(--font-mono);font-size:11px;color:var(--text-dim);margin:8px 0 10px;}
+.race-card-body{display:flex;gap:12px;align-items:center;}
+.session-list{flex:1;display:flex;flex-direction:column;gap:5px;min-width:0;}
+.session-row{display:flex;justify-content:space-between;font-size:12px;}
+.session-row .sname{color:var(--text-dim);}
+.session-row .stime{font-family:var(--font-mono);font-weight:600;}
+.track-thumb{width:96px;height:78px;flex-shrink:0;}
+.track-thumb svg{width:100%;height:100%;}
+
+.race-hero-track{height:260px;padding:8px 12px 0;margin:2px auto 10px;max-width:520px;display:flex;align-items:center;justify-content:center;}
+.race-hero-track svg{width:100%;height:100%;}
+.race-hero-track img{display:block;margin:0 auto;}
+.race-detail-title{text-align:center;font-family:var(--font-display);font-weight:800;font-size:20px;margin:8px 0 2px;}
+.race-detail-land{text-align:center;color:var(--text);font-size:14px;font-weight:600;margin-bottom:2px;}
+.race-detail-sub{text-align:center;color:var(--text-dim);font-size:12px;margin-bottom:3px;}
+.race-detail-dates{text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--text-faint);margin-bottom:12px;}
+.countdown-card{background:linear-gradient(135deg, var(--blue-dim), var(--card));border:1px solid var(--outline);border-radius:var(--r-md);padding:12px;margin-bottom:12px;text-align:center;}
+.countdown-card .cd-label{font-size:10.5px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;}
+.info-card{background:var(--card);border-radius:var(--r-md);padding:13px 15px;margin-bottom:12px;border:1px solid var(--outline);}
+.countdown-grid{display:flex;justify-content:center;gap:14px;}
+.countdown-grid .u{text-align:center;}
+.countdown-grid .u .n{font-family:var(--font-mono);font-weight:800;font-size:22px;}
+.countdown-grid .u .l{font-size:9px;color:var(--text-dim);text-transform:uppercase;}
+
+.info-card{background:var(--card);border-radius:var(--r-lg);padding:16px 18px;margin-bottom:16px;border:1px solid var(--outline);}
+.info-card h3{font-family:var(--font-display);font-size:14px;font-weight:700;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--outline);display:flex;justify-content:space-between;align-items:center;}
+.info-row{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;}
+.info-row .k{color:var(--text-dim);}
+.info-row .v{font-family:var(--font-mono);font-weight:600;}
+
+.schedule-row{display:flex;width:100%;align-items:center;justify-content:space-between;padding:8px 0;background:none;border:none;border-bottom:1px solid var(--outline);cursor:pointer;text-align:left;gap:10px;color:inherit;font:inherit;}
+.schedule-row:last-child{border-bottom:none;}
+.schedule-row:active{background:var(--card-2);}
+.schedule-row.disabled{opacity:.45;cursor:default;}
+.schedule-row.disabled:active{background:none;}
+.sr-left{display:flex;align-items:center;gap:7px;min-width:0;}
+.sr-name{font-size:13px;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sr-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;background:var(--text-faint);}
+.sr-dot.live{background:var(--success);box-shadow:0 0 0 0 rgba(67,209,126,.6);animation:scpulse 1.6s infinite;}
+.sr-dot.upcoming{background:var(--blue);}
+@keyframes scpulse{0%{box-shadow:0 0 0 0 rgba(67,209,126,.55);}70%{box-shadow:0 0 0 6px rgba(67,209,126,0);}100%{box-shadow:0 0 0 0 rgba(67,209,126,0);}}
+.sr-time{font-family:var(--font-mono);font-size:13px;color:var(--text-dim);flex-shrink:0;}
+.sc-badge{font-family:var(--font-mono);font-size:9.5px;font-weight:700;padding:3px 8px;border-radius:var(--r-full);}
+.sc-badge.live{background:rgba(67,209,126,.15);color:var(--success);}
+.sc-badge.done{background:var(--card-hi);color:var(--text-dim);}
+
+.session-tabs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;-webkit-overflow-scrolling:touch;}
+.session-tabs::-webkit-scrollbar{display:none;}
+.session-tab{flex-shrink:0;background:var(--card);border:1px solid var(--outline);color:var(--text-dim);font-size:12px;font-weight:700;padding:8px 16px;border-radius:var(--r-full);cursor:pointer;white-space:nowrap;}
+.session-tab.active{background:var(--blue);border-color:var(--blue);color:#fff;}
+
+.podium{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end;margin-bottom:14px;}
+.podium-card{border-radius:var(--r-md);padding:12px 8px 14px;text-align:center;background:var(--card);border:1px solid var(--outline);display:flex;flex-direction:column;align-items:center;gap:5px;}
+.podium-card.p1{order:2;padding-top:18px;background:linear-gradient(160deg, var(--blue-dim), var(--card));}
+.podium-card.p2{order:1;}
+.podium-card.p3{order:3;}
+.podium-rank{width:26px;height:26px;border-radius:50%;background:var(--card-hi);display:flex;align-items:center;justify-content:center;font-family:var(--font-mono);font-weight:700;font-size:12.5px;}
+.podium-card.p1 .podium-rank{background:var(--blue);color:#fff;width:32px;height:32px;font-size:14px;}
+.podium-name{font-size:11.5px;font-weight:700;line-height:1.25;}
+.podium-team{font-size:9.5px;color:var(--text-dim);}
+.podium-pts{font-family:var(--font-mono);font-size:10.5px;color:var(--blue);font-weight:700;}
+
+.card{background:var(--card);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow);border:1px solid var(--outline);}
+.table-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+.tbl{width:100%;min-width:340px;border-collapse:collapse;}
+.tbl thead th{text-align:left;font-size:9.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text-faint);font-weight:700;padding:13px 12px 8px;white-space:nowrap;}
+.tbl tbody td{padding:10px 12px;font-size:12px;font-family:var(--font-mono);white-space:nowrap;border-top:1px solid var(--outline);}
+.tbl tbody tr:active{background:var(--card-2);}
+.tbl tbody tr.fav-row{background:rgba(232,185,77,.08);}
+.pos-cell{font-weight:700;font-size:13px;width:32px;}
+.team-bar{display:inline-block;width:4px;height:14px;border-radius:2px;margin-right:8px;vertical-align:middle;}
+.drv-name{font-family:var(--font-ui);font-weight:600;font-size:12.5px;white-space:normal;}
+.drv-team{font-family:var(--font-ui);color:var(--text-dim);font-size:10.5px;display:block;white-space:normal;}
+.gap-cell{color:var(--text-dim);}
+.pill{font-size:9px;padding:3px 7px;border-radius:var(--r-full);font-weight:700;white-space:nowrap;}
+.pill.dnf{background:rgba(241,89,107,.15);color:var(--danger);}
+.pill.pts{background:rgba(67,209,126,.13);color:var(--success);}
+.pill.fl{background:rgba(178,149,255,.15);color:var(--purple);}
+.tyre-dot{display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:4px;vertical-align:middle;border:1.5px solid rgba(255,255,255,.4);}
+
+.notice{display:flex;gap:9px;align-items:flex-start;font-size:11px;color:var(--text-dim);background:var(--card);border:1px solid var(--outline);border-radius:var(--r-md);padding:12px 14px;margin-top:14px;line-height:1.5;}
+.notice b{color:var(--text);}
+.loading{padding:34px 0;text-align:center;color:var(--text-dim);font-family:var(--font-mono);font-size:12px;}
+.skeleton{background:linear-gradient(90deg, var(--card) 25%, var(--card-hi) 37%, var(--card) 63%);background-size:400% 100%;animation:skeletonShine 1.4s ease infinite;border-radius:var(--r-md);}
+@keyframes skeletonShine{0%{background-position:100% 0;}100%{background-position:0 0;}}
+.skeleton-row{height:64px;margin-bottom:10px;border-radius:var(--r-lg);}
+.skeleton-card{height:150px;margin-bottom:14px;border-radius:var(--r-lg);}
+.loading .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--outline);border-top-color:var(--blue);border-radius:50%;margin-right:9px;animation:spin .7s linear infinite;vertical-align:middle;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.error-card{background:var(--card);border:1px solid var(--outline);border-radius:var(--r-md);padding:20px 16px;text-align:center;}
+.error-card svg{width:26px;height:26px;stroke:var(--danger);fill:none;stroke-width:1.8;}
+.error-card .msg{font-size:12px;color:var(--text-dim);margin:8px 0 14px;line-height:1.5;}
+.btn-tonal{background:var(--card-hi);color:var(--text);border:1px solid var(--outline);border-radius:var(--r-full);padding:9px 16px;font-size:12px;font-weight:700;cursor:pointer;}
+.btn-filled{background:var(--blue);color:#fff;border:none;border-radius:var(--r-full);padding:10px 18px;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block;}
+.btn-block{display:block;width:100%;text-align:center;}
+
+.person-row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--outline);border-radius:var(--r-lg);padding:12px 14px;margin-bottom:10px;cursor:pointer;}
+.person-row.fav{border-color:var(--gold);background:rgba(232,185,77,.07);}
+.person-row:active{background:var(--card-2);}
+.rank-num{font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--text-dim);width:22px;flex-shrink:0;}
+.avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--card-hi);}
+.avatar-fallback{width:44px;height:44px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:700;font-size:14px;color:#fff;}
+.team-badge{width:44px;height:44px;border-radius:var(--r-sm);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:800;font-size:15px;color:#fff;}
+.person-info{flex:1;min-width:0;}
+.person-name{font-weight:700;font-size:14px;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.person-tags{display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.tag-pill{font-family:var(--font-mono);font-size:10px;padding:2px 8px;border-radius:var(--r-full);background:var(--card-hi);color:var(--text-dim);}
+.person-stats{text-align:right;flex-shrink:0;display:flex;align-items:center;gap:10px;}
+.person-pts{font-family:var(--font-mono);font-weight:800;font-size:15px;}
+.person-sub{font-family:var(--font-mono);font-size:10px;color:var(--text-dim);}
+.star-btn{background:none;border:none;color:var(--text-faint);cursor:pointer;flex-shrink:0;padding:4px;}
+.star-btn svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;}
+.star-btn.on{color:var(--gold);}
+.star-btn.on svg{fill:var(--gold);}
+
+.detail-hero{text-align:center;padding:28px 20px 20px;position:relative;}
+.detail-avatar{width:96px;height:96px;border-radius:50%;object-fit:cover;margin:0 auto 14px;background:var(--card-hi);}
+.detail-avatar-fallback{width:96px;height:96px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-family:var(--font-display);font-weight:800;font-size:30px;color:#fff;}
+.detail-name{font-family:var(--font-display);font-weight:800;font-size:24px;}
+.detail-meta{color:var(--text-dim);font-size:13px;margin-top:4px;}
+.detail-fav-btn{position:absolute;top:20px;right:20px;}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:0 18px 8px;}
+.stat-tile{background:var(--card);border:1px solid var(--outline);border-radius:var(--r-md);padding:12px 8px;text-align:center;}
+.stat-tile .v{font-family:var(--font-mono);font-weight:800;font-size:16px;}
+.stat-tile .l{font-size:9px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.04em;margin-top:3px;}
+
+.news-card{display:block;background:var(--card);border:1px solid var(--outline);border-radius:30px;overflow:hidden;margin-bottom:20px;text-decoration:none;color:inherit;box-shadow:var(--shadow);transition:transform .15s ease;}
+.news-card:active{transform:scale(0.98);}
+.news-img{width:100%;height:220px;position:relative;overflow:hidden;background:var(--card-hi);}
+.news-img img{width:100%;height:100%;object-fit:cover;display:block;}
+.news-img svg{width:100%;height:100%;display:block;}
+.news-badge{position:absolute;top:14px;left:14px;font-family:var(--font-ui);font-size:11px;font-weight:800;letter-spacing:.04em;background:var(--blue);color:#fff;padding:6px 14px;border-radius:var(--r-full);text-transform:uppercase;box-shadow:0 2px 8px rgba(0,0,0,.25);}
+.news-body{padding:18px 20px 20px;}
+.news-title{font-family:var(--font-display);font-weight:700;font-size:18px;line-height:1.3;margin-bottom:12px;color:var(--text);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;min-height:calc(18px * 1.3 * 2);}
+.news-datetime{font-size:13px;color:var(--text-dim);margin-bottom:10px;}
+.news-source-label{font-size:11px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px;}
+.news-source-value{font-size:14px;font-weight:700;color:var(--text);}
+
+.article-hero{height:230px;position:relative;background:var(--card-hi);}
+.article-hero img{width:100%;height:100%;object-fit:cover;}
+.article-hero svg{width:100%;height:100%;display:block;}
+.article-body-wrap{padding:20px 20px 60px;}
+.article-cat{font-family:var(--font-mono);font-size:11px;color:var(--blue);text-transform:uppercase;letter-spacing:.07em;font-weight:700;}
+.article-title{font-family:var(--font-display);font-weight:800;font-size:23px;line-height:1.2;margin:10px 0 8px;}
+.article-meta{font-size:11.5px;color:var(--text-dim);font-family:var(--font-mono);margin-bottom:16px;}
+.article-excerpt{font-size:14.5px;line-height:1.7;margin-bottom:18px;}
+.article-embed-wrap{border:1px solid var(--outline);border-radius:var(--r-md);overflow:hidden;height:65vh;margin-bottom:14px;background:var(--card);}
+.article-embed-wrap iframe{width:100%;height:100%;border:none;}
+
+.settings-section{margin-bottom:8px;}
+.settings-row{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--outline);}
+.settings-row:last-child{border-bottom:none;}
+.settings-label{font-size:14px;font-weight:600;}
+.settings-sub{font-size:11.5px;color:var(--text-dim);margin-top:2px;}
+.switch{position:relative;width:44px;height:26px;border-radius:var(--r-full);background:var(--card-hi);border:1px solid var(--outline);cursor:pointer;flex-shrink:0;}
+.switch.on{background:var(--blue);border-color:var(--blue);}
+.switch::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;transition:transform .18s;}
+.switch.on::after{transform:translateX(18px);}
+
+.more-card{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--outline);border-radius:var(--r-lg);padding:16px;margin-bottom:12px;cursor:pointer;}
+.more-card:active{background:var(--card-2);}
+.more-card .mc-icon{width:44px;height:44px;border-radius:var(--r-md);background:var(--blue-dim);display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.more-card .mc-icon svg{width:22px;height:22px;stroke:var(--blue);fill:none;stroke-width:2;}
+.more-card .mc-text{flex:1;}
+.more-card .mc-title{font-weight:700;font-size:14.5px;}
+.more-card .mc-sub{font-size:11.5px;color:var(--text-dim);margin-top:2px;}
+
+#mapContainer{height:60vh;border-radius:var(--r-lg);overflow:hidden;border:1px solid var(--outline);}
+.leaflet-popup-content-wrapper{background:var(--card);color:var(--text);border-radius:var(--r-md);}
+.leaflet-popup-tip{background:var(--card);}
+.map-popup b{display:block;font-size:13px;margin-bottom:4px;}
+.map-popup a{color:var(--blue);font-size:12px;}
+
+.tyre-row{display:flex;align-items:center;gap:14px;padding:14px 0;border-bottom:1px solid var(--outline);}
+.tyre-row:last-child{border-bottom:none;}
+.tyre-swatch{width:38px;height:38px;border-radius:50%;flex-shrink:0;border:2px solid rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;color:#14171C;}
+.flag-swatch{width:52px;height:34px;border-radius:6px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;}
+
+.search-overlay{position:fixed;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;}
+.search-input-wrap{padding:calc(12px + var(--safe-t)) 16px 12px;display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--outline);}
+.search-input{flex:1;background:var(--card);border:1px solid var(--outline);border-radius:var(--r-full);padding:11px 16px;color:var(--text);font-size:14px;}
+.search-input:focus{outline:none;border-color:var(--blue);}
+.search-results{flex:1;overflow-y:auto;padding:12px 16px;}
+.search-group-title{font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 8px;}
+
+footer{padding:20px 18px 8px;color:var(--text-faint);font-size:10.5px;}
+</style>
+</head>
+<body data-theme="dark">
+
+<header class="appbar">
+  <div class="appbar-left">
+    <button class="back-btn" id="globalBack" style="display:none"><svg viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg></button>
+    <span class="appbar-title" id="appbarTitle">Kalender</span>
+  </div>
+  <div class="appbar-actions">
+    <button class="icon-btn" id="searchBtn" aria-label="Suche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></button>
+    <button class="icon-btn" id="settingsBtn" aria-label="Einstellungen"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.56V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.56V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.14.36.44.65.8.79.36.14.6.14 1.2.21H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
+  </div>
+</header>
+
+<div class="page active" id="page-calendar" data-tab="calendar">
+  <section>
+    <div class="center-title">Rennkalender 2026</div>
+    <div id="installBannerCal"></div>
+    <div id="calendarList"><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div><div class="skeleton skeleton-card"></div></div>
+  </section>
+</div>
+
+<div class="page" id="page-standings" data-tab="standings">
+  <section>
+    <div class="section-title">Wertung 2026</div>
+    <div class="segmented" id="standingsToggle" style="margin:12px 0 16px">
+      <button class="active" data-view="drivers">Fahrer</button>
+      <button data-view="teams">Team</button>
+    </div>
+    <div id="standingsDriversView">
+      <div class="section-sub">Sortiert nach WM-Position · ⭐ zum Favorisieren antippen</div>
+      <div id="driversList"><div class="skeleton skeleton-row"></div><div class="skeleton skeleton-row"></div><div class="skeleton skeleton-row"></div><div class="skeleton skeleton-row"></div></div>
+    </div>
+    <div id="standingsTeamsView" style="display:none">
+      <div class="section-sub">Konstrukteurs-Weltmeisterschaft</div>
+      <div id="teamsList"><div class="skeleton skeleton-row"></div><div class="skeleton skeleton-row"></div><div class="skeleton skeleton-row"></div></div>
+    </div>
+  </section>
+</div>
+
+<div class="page" id="page-news" data-tab="news">
+  <section id="newsFeed"></section>
+</div>
+
+<div class="page" id="page-more" data-tab="more">
+  <section>
+    <div class="section-title">Mehr</div>
+    <div class="section-sub">Zusatzfunktionen</div>
+    <div class="more-card" data-nav="map">
+      <div class="mc-icon"><svg viewBox="0 0 24 24"><path d="M9 20l-6-3V4l6 3 6-3 6 3v13l-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg></div>
+      <div class="mc-text"><div class="mc-title">Streckenkarte der Welt</div><div class="mc-sub">Alle Grand-Prix-Standorte 2026</div></div>
+    </div>
+    <div class="more-card" data-nav="tyres">
+      <div class="mc-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg></div>
+      <div class="mc-text"><div class="mc-title">Reifen-Guide</div><div class="mc-sub">Mischungen &amp; Bedeutung</div></div>
+    </div>
+    <div class="more-card" data-nav="flags">
+      <div class="mc-icon"><svg viewBox="0 0 24 24"><path d="M5 21V4"/><path d="M5 4h13l-3 4 3 4H5"/></svg></div>
+      <div class="mc-text"><div class="mc-title">Flaggen-Guide</div><div class="mc-sub">Alle Streckenflaggen erklärt</div></div>
+    </div>
+  </section>
+</div>
+
+<nav class="tabbar">
+  <button data-tab="calendar" class="active"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18M8 2v4M16 2v4"/></svg>Kalender</button>
+  <button data-tab="standings"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10l-1 6a4 4 0 0 1-8 0z"/><path d="M7 6H4a2 2 0 0 0 2 4M17 6h3a2 2 0 0 1-2 4"/></svg>Wertung</button>
+  <button data-tab="news"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h10M7 16h6"/></svg>News</button>
+  <button data-tab="more"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>Mehr</button>
+</nav>
+
+<div class="overlay-page" id="overlay-race">
+  <div class="content" style="padding-top:16px">
+    <div class="race-hero-track" id="raceHeroTrack"></div>
+    <div class="race-detail-title" id="raceTitle"></div>
+    <div class="race-detail-land" id="raceLand"></div>
+    <div class="race-detail-sub" id="raceSub"></div>
+    <div class="race-detail-dates" id="raceDates"></div>
+
+    <div class="info-card" style="margin-bottom:14px">
+      <h3>Zeitplan</h3>
+      <div id="sessionCardsList"></div>
+    </div>
+
+    <div class="info-card" id="raceStatsCard"></div>
+    <div class="info-card" id="raceWeatherCard" style="display:none"></div>
+    <div class="info-card" id="raceInfoCard"></div>
+    <div class="notice"><span>ⓘ</span><span>Streckenkarte: <b>Wikimedia Commons</b> (CC BY-SA), kein offizielles FIA-Diagramm. Streckenstatistik manuell hinterlegt, ohne Gewähr auf Aktualität.</span></div>
+  </div>
+</div>
+
+<div class="overlay-page stacked" id="overlay-session">
+  <div class="content" style="padding-top:20px">
+    <div class="center-title" id="sessionDetailTitle" style="margin-bottom:2px"></div>
+    <div style="text-align:center;color:var(--text-dim);font-size:12px;margin-bottom:18px" id="sessionDetailSub"></div>
+    <div id="sessionDetailContent"></div>
+  </div>
+</div>
+
+<div class="overlay-page" id="overlay-driver">
+  <div class="detail-hero" id="driverHero"></div>
+  <div class="stat-grid" id="driverStats"></div>
+  <div class="content">
+    <div class="info-card" id="driverProfileCard"></div>
+    <div class="info-card" id="driverResultsCard"><div class="loading"><span class="spin"></span>Lade Saisonergebnisse …</div></div>
+    <div class="notice"><span>ⓘ</span><span>Fahrerfoto stammt, sofern verfügbar, direkt aus den offiziellen OpenF1-Daten. Geburtsdatum/Nationalität kommen von Jolpica. Karriereweite Statistiken (z.B. Gesamtsiege über alle Jahre) zeigen wir bewusst nicht, um keine ungeprüften Zahlen zu behaupten — nur die aktuelle Saison ist live.</span></div>
+  </div>
+</div>
+
+<div class="overlay-page" id="overlay-team">
+  <div class="detail-hero" id="teamHero"></div>
+  <div class="stat-grid" id="teamStats"></div>
+  <div class="content">
+    <div class="info-card" id="teamFactsCard" style="display:none"></div>
+    <div class="info-card" id="teamRosterCard"></div>
+    <div class="info-card" id="teamResultsCard"><div class="loading"><span class="spin"></span>Lade Saisonergebnisse …</div></div>
+  </div>
+</div>
+
+<div class="overlay-page" id="overlay-map">
+  <div class="content" style="padding-top:20px">
+    <div class="center-title">Streckenkarte 2026</div>
+    <div id="mapContainer"><div class="loading"><span class="spin"></span>Lade Karte …</div></div>
+    <div class="notice"><span>ⓘ</span><span>Kartendaten: © OpenStreetMap-Mitwirkende. Streckenkoordinaten sind ungefähre Ortsangaben.</span></div>
+  </div>
+</div>
+
+<div class="overlay-page" id="overlay-tyres">
+  <div class="content" style="padding-top:20px">
+    <div class="center-title">Reifen-Guide</div>
+    <div class="card" style="padding:6px 18px" id="tyreList"></div>
+  </div>
+</div>
+
+<div class="overlay-page" id="overlay-flags">
+  <div class="content" style="padding-top:20px">
+    <div class="center-title">Flaggen-Guide</div>
+    <div class="card" style="padding:6px 18px" id="flagList"></div>
+  </div>
+</div>
+
+<div class="overlay-page" id="overlay-settings">
+  <div class="content">
+    <div class="center-title" style="margin-top:8px">Einstellungen</div>
+    <div class="settings-section card" style="margin-bottom:18px">
+      <div class="settings-row">
+        <div><div class="settings-label">Theme</div><div class="settings-sub">Hell oder Dunkel</div></div>
+        <div class="segmented" style="width:150px" id="themeSegmented"><button data-theme="dark">Dunkel</button><button data-theme="light">Hell</button></div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">App installieren</div><div class="settings-sub" id="installSub">Als App auf dem Homescreen hinzufügen</div></div>
+        <button class="btn-tonal" id="installBtnSettings">Installieren</button>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">Benachrichtigungen</div><div class="settings-sub">Lokale Hinweise, solange die App offen ist. Kein Server-Push.</div></div>
+        <div class="switch" id="notifSwitch"></div>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">Sprache</div><div class="settings-sub">Weitere Sprachen folgen</div></div>
+        <span class="tag-pill">Deutsch</span>
+      </div>
+      <div class="settings-row">
+        <div><div class="settings-label">Favoriten zurücksetzen</div><div class="settings-sub">Lieblingsfahrer &amp; -team entfernen</div></div>
+        <button class="btn-tonal" id="resetFavBtn">Zurücksetzen</button>
+      </div>
+    </div>
+    <div class="settings-section card" style="margin-bottom:18px">
+      <div class="settings-row" style="display:block">
+        <div class="settings-label" style="margin-bottom:4px">Eigenes News-Backend</div>
+        <div class="settings-sub" style="margin-bottom:10px">URL deines gehosteten f1-news-api-Backends (z.B. https://f1-news-api.onrender.com). Leer lassen = automatischer RSS-Fallback wird genutzt.</div>
+        <div style="display:flex;gap:8px">
+          <input type="text" id="newsBackendInput" placeholder="https://…" style="flex:1;background:var(--card-hi);border:1px solid var(--outline);border-radius:var(--r-full);padding:9px 14px;color:var(--text);font-size:13px">
+          <button class="btn-tonal" id="newsBackendSaveBtn">Speichern</button>
+        </div>
+        <div id="newsBackendStatus" style="margin-top:8px;font-size:11.5px;color:var(--text-dim)"></div>
+      </div>
+    </div>
+    <div class="settings-section card" style="margin-bottom:18px">
+      <div class="settings-row" style="display:block">
+        <div class="settings-label" style="margin-bottom:8px">Datenquellen</div>
+        <div class="settings-sub" style="line-height:1.6">
+          Rennkalender, Rennen-, Qualifying- &amp; Sprint-Ergebnisse sowie WM-Stände: <b style="color:var(--text)">Jolpica-F1 API</b> (Ergast-Nachfolger).<br>
+          Fahrerfotos, Trainingszeiten &amp; Live-Wetter: <b style="color:var(--text)">OpenF1 API</b> — optionaler Bonus, die App funktioniert auch ohne sie.<br>
+          News: primär dein <b style="color:var(--text)">eigenes Backend</b> (siehe oben), sonst automatisch <b style="color:var(--text)">Motorsport.com</b> RSS-Feed. Weltkarte: <b style="color:var(--text)">OpenStreetMap</b> (echte Koordinaten von Jolpica).<br>
+          Rundenrekorde &amp; Team-Eckdaten sind von uns manuell hinterlegt (ohne Gewähr), keine Live-Daten.<br>
+          Die offizielle FIA-Website (fia.com) bietet aktuell keine öffentliche Daten-API.
+        </div>
+      </div>
+    </div>
+    <div class="settings-section card" style="margin-bottom:18px">
+      <div class="settings-row" style="display:block">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+          <div class="settings-label">Verbindungstest</div>
+          <button class="btn-tonal" id="connTestBtn">Prüfen</button>
+        </div>
+        <div class="settings-sub">Testet, ob jede Datenquelle von deinem aktuellen Netzwerk aus erreichbar ist — hilfreich bei "Failed to fetch"-Fehlern (z.B. durch VPN/Firewall).</div>
+        <div id="connTestResult" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <div class="settings-section card" style="margin-bottom:18px">
+      <div class="settings-row" style="display:block"><div class="settings-label" style="margin-bottom:6px">App-Info</div><div class="settings-sub">APEX/1 · Version 4.0 · Inoffizielles Fan-Projekt, nicht verbunden mit F1, FIA oder Formula One Licensing BV.</div></div>
+      <div class="settings-row" style="display:block"><div class="settings-label" style="margin-bottom:6px">Datenschutz</div><div class="settings-sub">Diese App läuft komplett lokal in deinem Browser. Einstellungen und Favoriten werden nur auf deinem Gerät gespeichert (localStorage). Kein eigener Server, kein Tracking.</div></div>
+      <div class="settings-row" style="display:block"><div class="settings-label" style="margin-bottom:6px">Impressum</div><div class="settings-sub">Privates Projekt. Bitte eigene Anbieterangaben ergänzen, falls veröffentlicht.</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="search-overlay" id="searchOverlay" style="display:none">
+  <div class="search-input-wrap">
+    <button class="back-btn" id="searchClose"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <input class="search-input" id="searchInput" type="text" placeholder="Rennen, Strecken, Fahrer, Teams …" autocomplete="off">
+  </div>
+  <div class="search-results" id="searchResults"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const API_OPENF1 = 'https://api.openf1.org/v1';
+const API_JOLPICA = 'https://api.jolpi.ca/ergast/f1';
+
+const TEAM_COLORS = {
+  'Red Bull Racing':'#3671C6','McLaren':'#FF8000','Ferrari':'#E8002D','Mercedes':'#27F4D2',
+  'Aston Martin':'#229971','Alpine':'#FF87BC','Alpine F1 Team':'#FF87BC','Williams':'#64C4FF','RB':'#6692FF','RB F1 Team':'#6692FF',
+  'Kick Sauber':'#52E252','Haas F1 Team':'#B6BABD','Sauber':'#52E252','AlphaTauri':'#5E8FAA','Alfa Romeo':'#C92D4B'
+};
+function teamColor(name){ return (name && TEAM_COLORS[name]) || '#8A8F98'; }
+function fmtDate(iso,opts){ try{ return new Date(iso).toLocaleDateString('de-DE', opts||{day:'2-digit',month:'short'}); }catch(e){ return iso; } }
+function fmtDayTime(iso){ try{ const d=new Date(iso); const day=d.toLocaleDateString('de-DE',{weekday:'short'}); const t=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}); return day+'. '+t; }catch(e){ return iso; } }
+function relTime(iso){ try{ const diff=(new Date()-new Date(iso))/1000; if(diff<3600) return Math.max(1,Math.round(diff/60))+' Min.'; if(diff<86400) return Math.round(diff/3600)+' Std.'; return Math.round(diff/86400)+' Tage'; }catch(e){ return ''; } }
+function formatLapTime(sec){ if(sec==null) return '—'; const m=Math.floor(sec/60); const s=(sec-m*60).toFixed(3); return m>0 ? m+':'+s.padStart(6,'0') : s+'s'; }
+
+const COUNTRY_FLAGS = {
+  'Australia':'🇦🇺','Austria':'🇦🇹','Azerbaijan':'🇦🇿','Bahrain':'🇧🇭','Belgium':'🇧🇪','Brazil':'🇧🇷','Canada':'🇨🇦',
+  'China':'🇨🇳','Spain':'🇪🇸','France':'🇫🇷','UK':'🇬🇧','United Kingdom':'🇬🇧','Germany':'🇩🇪','Hungary':'🇭🇺',
+  'Italy':'🇮🇹','Japan':'🇯🇵','Mexico':'🇲🇽','Monaco':'🇲🇨','Netherlands':'🇳🇱','Portugal':'🇵🇹','Qatar':'🇶🇦',
+  'Saudi Arabia':'🇸🇦','Singapore':'🇸🇬','UAE':'🇦🇪','United Arab Emirates':'🇦🇪','USA':'🇺🇸','United States':'🇺🇸',
+  'Russia':'🇷🇺','Turkey':'🇹🇷','Vietnam':'🇻🇳','South Korea':'🇰🇷','Korea':'🇰🇷','India':'🇮🇳','South Africa':'🇿🇦','Malaysia':'🇲🇾'
+};
+function countryFlag(name){ return COUNTRY_FLAGS[name] || '🏁'; }
+function flagWrapHtml(countryName){ return `<div class="flag-wrap">${countryFlag(countryName)}</div>`; }
+
+/* ---- lap records (curated, may not be 100% current — see disclaimer), keyed by Jolpica circuitId ---- */
+/* ---- static circuit stats (curated general knowledge, ohne Gewähr) ----
+   firstGP: year of the circuit's first F1 race
+   laps / lengthKm: current race distance configuration
+   record: { time, driver, team, year } official unofficial lap record */
+const CIRCUIT_STATS = {
+  albert_park:  { firstGP:1996, laps:58, lengthKm:5.278, record:{time:'1:19.813', driver:'Max Verstappen', team:'Red Bull Racing', year:2024} },
+  shanghai:     { firstGP:2004, laps:56, lengthKm:5.451, record:{time:'1:32.238', driver:'Michael Schumacher', team:'Ferrari', year:2004} },
+  suzuka:       { firstGP:1987, laps:53, lengthKm:5.807, record:{time:'1:30.983', driver:'Lewis Hamilton', team:'Mercedes', year:2019} },
+  bahrain:      { firstGP:2004, laps:57, lengthKm:5.412, record:{time:'1:31.447', driver:'Pedro de la Rosa', team:'McLaren', year:2005} },
+  jeddah:       { firstGP:2021, laps:50, lengthKm:6.174, record:{time:'1:30.734', driver:'Lewis Hamilton', team:'Mercedes', year:2021} },
+  miami:        { firstGP:2022, laps:57, lengthKm:5.412, record:{time:'1:29.708', driver:'Max Verstappen', team:'Red Bull Racing', year:2023} },
+  imola:        { firstGP:1980, laps:63, lengthKm:4.909, record:{time:'1:15.484', driver:'Lewis Hamilton', team:'Mercedes', year:2020} },
+  monaco:       { firstGP:1950, laps:78, lengthKm:3.337, record:{time:'1:12.909', driver:'Lewis Hamilton', team:'Mercedes', year:2021} },
+  catalunya:    { firstGP:1991, laps:66, lengthKm:4.657, record:{time:'1:16.330', driver:'Max Verstappen', team:'Red Bull Racing', year:2021} },
+  madring:      { firstGP:2026, laps:57, lengthKm:5.474, record:null },
+  villeneuve:   { firstGP:1978, laps:70, lengthKm:4.361, record:{time:'1:13.078', driver:'Valtteri Bottas', team:'Mercedes', year:2019} },
+  red_bull_ring:{ firstGP:1970, laps:71, lengthKm:4.318, record:{time:'1:05.619', driver:'Carlos Sainz', team:'Ferrari', year:2020} },
+  silverstone:  { firstGP:1950, laps:52, lengthKm:5.891, record:{time:'1:27.097', driver:'Max Verstappen', team:'Red Bull Racing', year:2020} },
+  spa:          { firstGP:1950, laps:44, lengthKm:7.004, record:{time:'1:46.286', driver:'Valtteri Bottas', team:'Mercedes', year:2018} },
+  hungaroring:  { firstGP:1986, laps:70, lengthKm:4.381, record:{time:'1:16.627', driver:'Lewis Hamilton', team:'Mercedes', year:2020} },
+  zandvoort:    { firstGP:1952, laps:72, lengthKm:4.259, record:{time:'1:11.097', driver:'Lewis Hamilton', team:'Mercedes', year:2021} },
+  monza:        { firstGP:1950, laps:53, lengthKm:5.793, record:{time:'1:21.046', driver:'Rubens Barrichello', team:'Ferrari', year:2004} },
+  baku:         { firstGP:2016, laps:51, lengthKm:6.003, record:{time:'1:43.009', driver:'Charles Leclerc', team:'Ferrari', year:2019} },
+  marina_bay:   { firstGP:2008, laps:62, lengthKm:4.940, record:{time:'1:41.905', driver:'Charles Leclerc', team:'Ferrari', year:2023} },
+  americas:     { firstGP:2012, laps:56, lengthKm:5.513, record:{time:'1:36.169', driver:'Charles Leclerc', team:'Ferrari', year:2019} },
+  rodriguez:    { firstGP:1963, laps:71, lengthKm:4.304, record:{time:'1:17.774', driver:'Valtteri Bottas', team:'Mercedes', year:2021} },
+  interlagos:   { firstGP:1973, laps:71, lengthKm:4.309, record:{time:'1:10.540', driver:'Valtteri Bottas', team:'Mercedes', year:2018} },
+  las_vegas:    { firstGP:2023, laps:50, lengthKm:6.201, record:{time:'1:35.490', driver:'Oscar Piastri', team:'McLaren', year:2023} },
+  losail:       { firstGP:2021, laps:57, lengthKm:5.380, record:{time:'1:24.319', driver:'Max Verstappen', team:'Red Bull Racing', year:2023} },
+  yas_marina:   { firstGP:2009, laps:58, lengthKm:5.281, record:{time:'1:26.103', driver:'Max Verstappen', team:'Red Bull Racing', year:2021} },
+};
+
+/* ---- static team quick-facts (curated general knowledge, Stand ca. Anfang 2025 —
+   Teamchefs wechseln häufig, diese Angabe kann inzwischen veraltet sein) ---- */
+const TEAM_FACTS = {
+  'Red Bull Racing':{founded:2005, base:'Milton Keynes, UK', engine:'Red Bull Powertrains/Honda RBPT', principal:'Christian Horner', titles:6, history:'Übernahm 2005 das Jaguar-F1-Team, dominierte mit Sebastian Vettel (2010–2013) und Max Verstappen (2022–2023) jeweils vier bzw. zwei Konstrukteurstitel in Folge.'},
+  'Ferrari':{founded:1950, base:'Maranello, Italien', engine:'Ferrari', principal:'Frédéric Vasseur', titles:16, history:'Das älteste und erfolgreichste Team der F1-Geschichte, seit dem allerersten Rennen 1950 dabei — Rekordhalter bei Konstrukteurstiteln.'},
+  'Mercedes':{founded:2010, base:'Brackley, UK', engine:'Mercedes', principal:'Toto Wolff', titles:8, history:'Stieg 2010 aus dem Brawn-GP-Team hervor und dominierte die Turbo-Hybrid-Ära (2014–2021) mit acht Konstrukteurstiteln in Folge.'},
+  'McLaren':{founded:1966, base:'Woking, UK', engine:'Mercedes', principal:'Andrea Stella', titles:9, history:'Eines der traditionsreichsten Teams, gegründet 1966 von Bruce McLaren, mit Legenden wie Senna und Prost in den 1980er/90er-Jahren.'},
+  'Aston Martin':{founded:2021, base:'Silverstone, UK', engine:'Mercedes', principal:'Andy Cowell', titles:0, history:'Hervorgegangen aus dem Racing-Point/Force-India-Team, seit 2021 unter dem Aston-Martin-Namen mit großen Investitionen im Aufbau.'},
+  'Alpine':{founded:2021, base:'Enstone, UK', engine:'Renault', principal:'Oliver Oakes', titles:0, history:'Die Enstone-Fabrik war zuvor Benetton und Renault (WM-Titel 2005/2006 mit Alonso), seit 2021 als Alpine im Renault-Konzern.'},
+  'Alpine F1 Team':{founded:2021, base:'Enstone, UK', engine:'Renault', principal:'Oliver Oakes', titles:0, history:'Die Enstone-Fabrik war zuvor Benetton und Renault (WM-Titel 2005/2006 mit Alonso), seit 2021 als Alpine im Renault-Konzern.'},
+  'Williams':{founded:1977, base:'Grove, UK', engine:'Mercedes', principal:'James Vowles', titles:9, history:'Von Frank Williams 1977 gegründet, in den 80er/90ern eines der dominanten Teams — seit 2023 unter neuer Führung im Wiederaufbau.'},
+  'RB':{founded:2024, base:'Faenza, Italien', engine:'Red Bull Powertrains/Honda RBPT', principal:'Laurent Mekies', titles:0, history:'Schwesterteam von Red Bull Racing, hervorgegangen aus Toro Rosso/AlphaTauri am Standort der ehemaligen Minardi-Fabrik.'},
+  'RB F1 Team':{founded:2024, base:'Faenza, Italien', engine:'Red Bull Powertrains/Honda RBPT', principal:'Laurent Mekies', titles:0, history:'Schwesterteam von Red Bull Racing, hervorgegangen aus Toro Rosso/AlphaTauri am Standort der ehemaligen Minardi-Fabrik.'},
+  'Kick Sauber':{founded:1993, base:'Hinwil, Schweiz', engine:'Ferrari', principal:'Jonathan Wheatley', titles:0, history:'Schweizer Traditionsteam seit 1993, firmierte zwischenzeitlich als BMW Sauber und Alfa Romeo, wird ab 2026 zum Audi-Werksteam.'},
+  'Haas F1 Team':{founded:2016, base:'Kannapolis, USA', engine:'Ferrari', principal:'Ayao Komatsu', titles:0, history:'Jüngstes etabliertes Team im Feld, 2016 vom US-Unternehmer Gene Haas gegründet, eng an Ferrari-Technik angelehnt.'},
+};
+
+/* ---- memoized fetch (prevents duplicate requests), with automatic
+   CORS-proxy fallback if a direct request fails (helps with mobile
+   carriers/networks that block or mangle requests to a specific host),
+   plus a persistent offline cache (localStorage) so previously-loaded
+   Kalender/Fahrer/Teams/Ergebnisse data still works without a network. ---- */
+const _fetchCache = new Map();
+const OFFLINE_CACHE_PREFIX = 'apex1-offline:';
+const CORS_FALLBACK_PROXIES = [
+  (u) => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u),
+  (u) => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  (u) => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+];
+function offlineCacheGet(url){
+  try{
+    const raw = localStorage.getItem(OFFLINE_CACHE_PREFIX + url);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+function offlineCacheSet(url, data){
+  try{ localStorage.setItem(OFFLINE_CACHE_PREFIX + url, JSON.stringify(data)); }
+  catch(e){ /* storage full/unavailable — non-critical, live data still works */ }
+}
+async function rawFetchJSON(url){
+  let attempt = 0;
+  while(true){
+    const res = await fetch(url, {headers:{'Accept':'application/json'}});
+    if(res.status === 429 && attempt < 2){ attempt++; await new Promise(r=>setTimeout(r,700)); continue; }
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    return res.json();
+  }
+}
+async function fetchJSONWithFallback(url){
+  try{
+    const data = await rawFetchJSON(url);
+    offlineCacheSet(url, data);
+    return data;
+  }catch(directErr){
+    for(const buildProxy of CORS_FALLBACK_PROXIES){
+      try{ const data = await rawFetchJSON(buildProxy(url)); offlineCacheSet(url, data); return data; }
+      catch(proxyErr){ /* try next proxy */ }
+    }
+    const cached = offlineCacheGet(url);
+    if(cached !== null) return cached;
+    throw directErr;
+  }
+}
+function getJSON(url, noCache){
+  if(!noCache && _fetchCache.has(url)) return _fetchCache.get(url);
+  const p = fetchJSONWithFallback(url);
+  if(!noCache){ _fetchCache.set(url, p); p.catch(() => _fetchCache.delete(url)); }
+  return p;
+}
+
+
+
+/* ---- real circuit maps from Wikimedia Commons
+   (Category:Maps of Formula One racing circuits), CC-BY-SA licensed.
+   Special:FilePath resolves the filename to the actual image URL directly,
+   no need to know the hashed upload path. Falls back to the vector
+   illustration above if a file is missing/renamed/unreachable. ---- */
+const TRACK_MAP_FILES = {
+  albert_park:  ['2022_F1_CourseLayout_Australia.svg'],
+  shanghai:     ['Shanghai_International_Racing_Circuit_track_map.svg'],
+  suzuka:       ['2022_F1_CourseLayout_Japan.svg'],
+  bahrain:      ['2022_F1_CourseLayout_Bahrain.svg'],
+  jeddah:       ['2023_F1_CourseLayout_Saudi-Arabia.svg'],
+  miami:        ['2022_F1_CourseLayout_Miami.svg'],
+  imola:        ['2022_F1_CourseLayout_Imola.svg'],
+  monaco:       ['2022_F1_CourseLayout_Monaco.svg'],
+  catalunya:    ['2022_F1_CourseLayout_Spain.svg'],
+  madring:      ['Madring_%282026%29.svg'],
+  villeneuve:   ['2022_F1_CourseLayout_Canada.svg'],
+  red_bull_ring:['2022_F1_CourseLayout_Austria.svg'],
+  silverstone:  ['2022_F1_CourseLayout_Britain.svg'],
+  spa:          ['2022_F1_CourseLayout_Belgium.svg'],
+  hungaroring:  ['2022_F1_CourseLayout_Hungary.svg'],
+  zandvoort:    ['2022_F1_CourseLayout_Netherlands.svg'],
+  monza:        ['2022_F1_CourseLayout_Italia.svg'],
+  baku:         ['2022_F1_CourseLayout_Azerbaijan.svg'],
+  marina_bay:   ['2022_F1_CourseLayout_Singapore.svg'],
+  americas:     ['2022_F1_CourseLayout_COTA.svg'],
+  rodriguez:    ['2022_F1_CourseLayout_Mexico.svg'],
+  interlagos:   ['2022_F1_CourseLayout_S%C3%A3o_Paulo.svg'],
+  las_vegas:    ['Las_Vegas_Strip_Circuit_2023.png', 'Las_Vegas_Strip_Circuit.png'],
+  losail:       ['2023_F1_CourseLayout_Qatar.svg'],
+  yas_marina:   ['2022_F1_CourseLayout_Abu_Dhabi.svg'],
+};
+function trackImageCandidates(circuitId){
+  const entry = TRACK_MAP_FILES[circuitId];
+  if(!entry || entry === 'NONE') return [];
+  return entry.map(file => `https://commons.wikimedia.org/wiki/Special:FilePath/${file}`);
+}
+function trackImageNeutralState(){
+  return `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;height:100%;color:var(--text-faint)">
+    <svg viewBox="0 0 24 24" style="width:32px;height:32px;stroke:currentColor;fill:none;stroke-width:1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 16l5-5 4 4 5-6 4 4"/></svg>
+    <span style="font-size:11px;font-family:var(--font-mono)">Streckenkarte nicht verfügbar</span>
+  </div>`;
+}
+window.__trackNeutral = () => trackImageNeutralState();
+window.__trackTryNext = (imgEl) => {
+  try{
+    const remaining = JSON.parse(imgEl.dataset.remaining || '[]');
+    if(!remaining.length){ imgEl.parentElement.innerHTML = window.__trackNeutral(); return; }
+    const next = remaining.shift();
+    imgEl.dataset.remaining = JSON.stringify(remaining);
+    imgEl.src = next;
+  }catch(e){ imgEl.parentElement.innerHTML = window.__trackNeutral(); }
+};
+/* Returns HTML for a track graphic: tries each known real Commons candidate
+   for this circuit in order (onerror advances to the next one). No
+   generated/procedural graphics are ever used — if every real candidate
+   fails, a plain neutral placeholder is shown instead.
+   No width/thumbnail param is requested (CSS scales the SVG instead) since
+   Wikimedia's server-side thumbnail rendering can fail for some complex
+   SVGs at custom widths, which was silently breaking a few circuits. */
+function trackImageHtml(circuitId, eager){
+  if(TRACK_MAP_FILES[circuitId] === 'NONE') return ''; // explicitly no graphic for this circuit — leave the area empty
+  const candidates = trackImageCandidates(circuitId);
+  if(!candidates.length) return trackImageNeutralState();
+  const [first, ...rest] = candidates;
+  const loadAttr = eager ? 'loading="eager" fetchpriority="high"' : 'loading="lazy"';
+  const remainingJson = JSON.stringify(rest).replace(/"/g, '&quot;');
+  return `<span style="display:block;width:100%;height:100%"><img src="${first}" data-remaining="${remainingJson}" alt="Streckenkarte" ${loadAttr} style="width:100%;height:100%;object-fit:contain"
+    onerror="window.__trackTryNext(this)"></span>`;
+}
+
+/* ================= theme + settings + favorites ================= */
+function safeGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function safeSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
+function applyTheme(theme){
+  document.body.setAttribute('data-theme', theme);
+  document.querySelectorAll('#themeSegmented button').forEach(b => b.classList.toggle('active', b.dataset.theme === theme));
+  safeSet('apex1-theme', theme);
+}
+(function initTheme(){
+  const stored = safeGet('apex1-theme');
+  const prefersLight = window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches;
+  applyTheme(stored || (prefersLight ? 'light' : 'dark'));
+})();
+document.getElementById('themeSegmented').addEventListener('click', (e) => { const btn=e.target.closest('button'); if(btn) applyTheme(btn.dataset.theme); });
+
+const notifSwitch = document.getElementById('notifSwitch');
+(function initNotif(){ notifSwitch.classList.toggle('on', safeGet('apex1-notif') === '1'); })();
+notifSwitch.addEventListener('click', async () => {
+  const turningOn = !notifSwitch.classList.contains('on');
+  if(turningOn && 'Notification' in window){ try{ await Notification.requestPermission(); }catch(e){} }
+  notifSwitch.classList.toggle('on', turningOn);
+  safeSet('apex1-notif', turningOn ? '1' : '0');
+});
+document.getElementById('settingsBtn').addEventListener('click', () => navigate('settings'));
+
+async function pingUrl(url, timeoutMs){
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs || 6000);
+  try{
+    const res = await fetch(url, { signal: ctrl.signal, cache: 'no-store' });
+    clearTimeout(t);
+    return res.ok || res.status === 429; // 429 still proves reachability
+  }catch(e){
+    clearTimeout(t);
+    return false;
+  }
+}
+document.getElementById('connTestBtn').addEventListener('click', async () => {
+  const btn = document.getElementById('connTestBtn');
+  const out = document.getElementById('connTestResult');
+  btn.disabled = true; btn.textContent = 'Prüfe …';
+  const targets = [
+    { label:'Jolpica-F1 API (Hauptquelle)', url:`${API_JOLPICA}/current/driverstandings.json?limit=1` },
+    { label:'OpenStreetMap Tiles', url:'https://a.tile.openstreetmap.org/0/0/0.png' },
+    { label:'News: Motorsport-Total (direkt)', url:'https://www.motorsport-total.com/rss/rss_formel-1.xml' },
+    { label:'News: Motorsport-Total (Proxy)', url:'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent('https://www.motorsport-total.com/rss/rss_formel-1.xml') },
+    { label:'News: Motorsport.com (Proxy)', url:'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent('https://www.motorsport.com/rss/f1/news/') },
+    { label:'OpenF1 (Bonus, direkt)', url:`${API_OPENF1}/meetings?year=2026&limit=1` },
+    { label:'OpenF1 (Bonus, Proxy: codetabs)', url:'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(`${API_OPENF1}/meetings?year=2026&limit=1`) },
+    { label:'OpenF1 (Bonus, Proxy: allorigins)', url:'https://api.allorigins.win/raw?url=' + encodeURIComponent(`${API_OPENF1}/meetings?year=2026&limit=1`) },
+    { label:'OpenF1 (Bonus, Proxy: corsproxy.io)', url:'https://corsproxy.io/?url=' + encodeURIComponent(`${API_OPENF1}/meetings?year=2026&limit=1`) },
+  ];
+  out.innerHTML = targets.map(t => `<div class="info-row" id="conn-${t.label.replace(/\s/g,'')}"><span class="k">${t.label}</span><span class="v">…</span></div>`).join('');
+  for(const t of targets){
+    const ok = await pingUrl(t.url);
+    const row = document.getElementById('conn-'+t.label.replace(/\s/g,''));
+    if(row) row.querySelector('.v').innerHTML = ok ? '<span style="color:var(--success)">✓ erreichbar</span>' : '<span style="color:var(--danger)">✗ blockiert</span>';
+  }
+  btn.disabled = false; btn.textContent = 'Erneut prüfen';
+});
+
+const NEWS_BACKEND_KEY = 'apex1-news-backend-url';
+function getNewsBackendUrl(){ const raw = safeGet(NEWS_BACKEND_KEY); return raw ? raw.replace(/\/+$/,'') : ''; }
+function setNewsBackendUrl(url){ safeSet(NEWS_BACKEND_KEY, (url||'').trim().replace(/\/+$/,'')); }
+
+(function initNewsBackendField(){
+  const input = document.getElementById('newsBackendInput');
+  if(input) input.value = getNewsBackendUrl();
+})();
+document.getElementById('newsBackendSaveBtn').addEventListener('click', async () => {
+  const input = document.getElementById('newsBackendInput');
+  const status = document.getElementById('newsBackendStatus');
+  const url = input.value.trim();
+  setNewsBackendUrl(url);
+
+  if(!url){
+    status.innerHTML = 'Gespeichert. Es wird automatisch der RSS-Fallback genutzt.';
+    return;
+  }
+  status.innerHTML = '<span class="spin"></span> Prüfe Erreichbarkeit …';
+  try{
+    const res = await fetch(url.replace(/\/+$/,'') + '/api/v1/health');
+    status.innerHTML = res.ok
+      ? '<span style="color:var(--success)">✓ Backend erreichbar und gespeichert.</span>'
+      : '<span style="color:var(--danger)">✗ Backend antwortet mit HTTP ' + res.status + '.</span>';
+  }catch(e){
+    status.innerHTML = '<span style="color:var(--danger)">✗ Nicht erreichbar (' + e.message + '). Gespeichert, App nutzt bis dahin den RSS-Fallback.</span>';
+  }
+  renderNews();
+});
+
+document.getElementById('resetFavBtn').addEventListener('click', () => {
+  safeSet('apex1-fav-driver',''); safeSet('apex1-fav-team','');
+  renderDrivers(); renderTeams();
+});
+
+function isFavDriver(id){ return safeGet('apex1-fav-driver') === id; }
+function isFavTeam(id){ return safeGet('apex1-fav-team') === id; }
+function toggleFavDriver(id){ safeSet('apex1-fav-driver', isFavDriver(id) ? '' : id); }
+function toggleFavTeam(id){ safeSet('apex1-fav-team', isFavTeam(id) ? '' : id); }
+
+/* ---- PWA install ---- */
+let deferredInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  document.getElementById('installSub').textContent = 'Als App auf dem Homescreen hinzufügen';
+  const banner = document.getElementById('installBannerCal');
+  banner.innerHTML = `<div class="notice" style="align-items:center;cursor:pointer" id="calInstallNotice"><span>📲</span><span><b>App installieren</b> — schnellerer Zugriff direkt vom Homescreen. Antippen zum Installieren.</span></div>`;
+  document.getElementById('calInstallNotice').addEventListener('click', doInstall);
+});
+async function doInstall(){
+  if(!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  await deferredInstallPrompt.userChoice;
+  deferredInstallPrompt = null;
+  document.getElementById('installBannerCal').innerHTML = '';
+}
+document.getElementById('installBtnSettings').addEventListener('click', doInstall);
+window.addEventListener('appinstalled', () => { document.getElementById('installBannerCal').innerHTML=''; document.getElementById('installSub').textContent = 'App ist bereits installiert ✓'; });
+
+/* ================= router ================= */
+const TABS = ['calendar','standings','news','more'];
+const TAB_ALIAS = { drivers:'standings', teams:'standings' };
+const TAB_TITLES = {calendar:'Kalender', standings:'Wertung', news:'News', more:'Mehr', settings:'Einstellungen', map:'Streckenkarte', tyres:'Reifen-Guide', flags:'Flaggen-Guide'};
+let lastBaseTab = 'calendar';
+let liveRefreshTimer = null;
+function clearLiveRefresh(){ if(liveRefreshTimer){ clearInterval(liveRefreshTimer); liveRefreshTimer = null; } }
+
+const tabScrollPositions = {};
+
+function parseHash(){
+  const raw = location.hash.replace(/^#\/?/, '');
+  const segs = raw.split('/').filter(Boolean);
+  if(!segs.length) segs.push('calendar');
+  return segs;
+}
+function navigate(path){ location.hash = '#/' + path; }
+function goBack(){ history.back(); }
+
+const STANDALONE_OVERLAYS = { settings:'overlay-settings', map:'overlay-map', tyres:'overlay-tyres', flags:'overlay-flags' };
+
+function renderRoute(){
+  clearLiveRefresh();
+
+  // Scrollposition der zuletzt aktiven Haupt-Registerkarte merken, bevor gewechselt wird
+  if(!document.querySelector('.overlay-page.active') && TABS.includes(lastBaseTab)){
+    tabScrollPositions[lastBaseTab] = window.scrollY;
+  }
+
+  const segs = parseHash();
+  const first = segs[0];
+
+  if(STANDALONE_OVERLAYS[first]){
+    document.querySelectorAll('.overlay-page').forEach(o => o.classList.remove('active'));
+    document.getElementById(STANDALONE_OVERLAYS[first]).classList.add('active');
+    document.getElementById('globalBack').style.display = 'flex';
+    document.getElementById('appbarTitle').textContent = TAB_TITLES[first];
+    document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === lastBaseTab));
+    if(first === 'map') initWorldMap();
+    if(first === 'tyres') renderTyreGuide();
+    if(first === 'flags') renderFlagGuide();
+    window.scrollTo(0,0);
+    return;
+  }
+
+  const base = TABS.includes(first) ? first : (TAB_ALIAS[first] || 'calendar');
+  lastBaseTab = base;
+  document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.dataset.tab === base));
+  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.tab === base));
+  document.querySelectorAll('.overlay-page').forEach(o => o.classList.remove('active'));
+  document.getElementById('globalBack').style.display = 'none';
+  document.getElementById('appbarTitle').textContent = TAB_TITLES[base] || 'APEX/1';
+
+  if(pendingSwipeDir){
+    const activePage = document.querySelector('.page.active');
+    if(activePage){
+      activePage.classList.remove('slide-left','slide-right');
+      void activePage.offsetWidth;
+      activePage.classList.add(pendingSwipeDir === 'left' ? 'slide-left' : 'slide-right');
+    }
+    pendingSwipeDir = null;
+  }
+
+  if(segs.length >= 2){
+    document.getElementById('globalBack').style.display = 'flex';
+    if(base === 'calendar'){
+      document.getElementById('overlay-race').classList.add('active');
+      document.getElementById('appbarTitle').textContent = 'Rennen';
+      openRaceDetail(segs[1]);
+      if(segs.length >= 3){
+        document.getElementById('overlay-session').classList.add('active');
+        document.getElementById('appbarTitle').textContent = 'Session';
+        openSessionDetail(segs[1], segs[2]);
+      }
+    }
+    else if(first === 'drivers'){ document.getElementById('overlay-driver').classList.add('active'); document.getElementById('appbarTitle').textContent = 'Fahrer'; openDriverDetail(segs[1]); }
+    else if(first === 'teams'){ document.getElementById('overlay-team').classList.add('active'); document.getElementById('appbarTitle').textContent = 'Team'; openTeamDetail(segs[1]); }
+  }
+
+  // Bei reinem Tab-Wechsel (kein Detail/Overlay) die zuvor gemerkte
+  // Scrollposition dieser Registerkarte wiederherstellen, statt immer nach
+  // oben zu springen — sonst ginge die Position beim Zurückwechseln verloren.
+  if(segs.length < 2 && !STANDALONE_OVERLAYS[first]){
+    window.scrollTo(0, tabScrollPositions[base] || 0);
+  } else {
+    window.scrollTo(0,0);
+  }
+}
+window.addEventListener('hashchange', renderRoute);
+document.getElementById('globalBack').addEventListener('click', goBack);
+
+document.getElementById('standingsToggle').addEventListener('click', (e) => {
+  const btn = e.target.closest('button'); if(!btn) return;
+  document.querySelectorAll('#standingsToggle button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const showDrivers = btn.dataset.view === 'drivers';
+  document.getElementById('standingsDriversView').style.display = showDrivers ? 'block' : 'none';
+  document.getElementById('standingsTeamsView').style.display = showDrivers ? 'none' : 'block';
+});
+
+/* ---- swipe gestures between main tabs ---- */
+let pendingSwipeDir = null;
+let _touchStartX = 0, _touchStartY = 0, _touchStartTime = 0;
+const SWIPE_IGNORE_SELECTOR = '.session-tabs, .table-scroll, #mapContainer, .search-overlay, .article-embed-wrap';
+document.addEventListener('touchstart', (e) => {
+  if(document.querySelector('.overlay-page.active')) return;
+  if(e.target.closest(SWIPE_IGNORE_SELECTOR)) return;
+  const t = e.touches[0];
+  _touchStartX = t.clientX; _touchStartY = t.clientY; _touchStartTime = Date.now();
+}, {passive:true});
+document.addEventListener('touchend', (e) => {
+  if(document.querySelector('.overlay-page.active')) return;
+  if(e.target.closest(SWIPE_IGNORE_SELECTOR)) return;
+  const t = e.changedTouches[0];
+  const dx = t.clientX - _touchStartX;
+  const dy = t.clientY - _touchStartY;
+  const dt = Date.now() - _touchStartTime;
+  if(dt > 600 || Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+  const segs = parseHash();
+  const currentIdx = TABS.indexOf(segs[0]);
+  if(currentIdx === -1) return;
+  const nextIdx = dx < 0 ? currentIdx + 1 : currentIdx - 1;
+  if(nextIdx < 0 || nextIdx >= TABS.length) return;
+  pendingSwipeDir = dx < 0 ? 'left' : 'right';
+  navigate(TABS[nextIdx]);
+}, {passive:true});
+document.querySelectorAll('.tabbar button').forEach(btn => btn.addEventListener('click', () => navigate(btn.dataset.tab)));
+document.querySelectorAll('.more-card[data-nav]').forEach(c => c.addEventListener('click', () => navigate(c.dataset.nav)));
+
+function errorCard(msg, retryFn){
+  const id = 'retry-' + Math.random().toString(36).slice(2,8);
+  setTimeout(() => { const b = document.getElementById(id); if(b) b.addEventListener('click', retryFn); }, 0);
+  const isNetworkFail = /failed to fetch|networkerror|load failed/i.test(msg);
+  const hint = isNetworkFail
+    ? '<br><br>Das ist meist kein App-Fehler, sondern ein <b>Netzwerkproblem</b>: die Anfrage erreicht den Server gar nicht. Häufigste Ursachen: aktives VPN oder Firewall blockiert die Datenquelle, schlechte Verbindung, oder DNS-Filter. Bitte VPN kurz ausschalten bzw. das Netzwerk wechseln und erneut versuchen.'
+    : '';
+  return `<div class="error-card"><svg viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg><div class="msg">${msg}${hint}</div><button class="btn-tonal" id="${id}">Erneut versuchen</button></div>`;
+}
+
+/* ============================================================
+   CALENDAR
+============================================================ */
+let meetingsCache = null;
+let sessionsByMeeting = {};
+
+function combineDateTime(dateStr, timeStr){
+  if(!dateStr) return null;
+  return timeStr ? `${dateStr}T${timeStr}` : `${dateStr}T00:00:00Z`;
+}
+
+async function loadCalendarData(){
+  if(meetingsCache) return;
+  const res = await getJSON(`${API_JOLPICA}/current.json?limit=40`);
+  const races = res?.MRData?.RaceTable?.Races || [];
+
+  meetingsCache = races.map((r) => {
+    try{
+      const sessions = [];
+      const add = (key, name, type, obj) => {
+        if(obj && obj.date){ sessions.push({ session_key: `${r.round}-${key}`, session_name: name, session_type: type, date_start: combineDateTime(obj.date, obj.time) }); }
+      };
+      add('fp1', 'Practice 1', 'Practice', r.FirstPractice);
+      add('fp2', 'Practice 2', 'Practice', r.SecondPractice);
+      add('fp3', 'Practice 3', 'Practice', r.ThirdPractice);
+      add('sq', 'Sprint Qualifying', 'Qualifying', r.SprintQualifying || r.SprintShootout);
+      add('sprint', 'Sprint', 'Sprint', r.Sprint);
+      add('q', 'Qualifying', 'Qualifying', r.Qualifying);
+      add('race', 'Race', 'Race', { date: r.date, time: r.time });
+      sessions.sort((a,b) => new Date(a.date_start) - new Date(b.date_start));
+
+      const circuit = r.Circuit || {};
+      const loc = circuit.Location || {};
+      return {
+        meeting_key: parseInt(r.round),
+        round: r.round,
+        meeting_name: r.raceName || `Round ${r.round}`,
+        circuit_short_name: circuit.circuitId || `round${r.round}`,
+        circuit_display_name: circuit.circuitName || r.raceName || 'Unbekannte Strecke',
+        country_name: loc.country || '',
+        location: loc.locality || '',
+        lat: parseFloat(loc.lat),
+        lon: parseFloat(loc.long),
+        date_start: sessions.length ? sessions[0].date_start : combineDateTime(r.date, r.time),
+        date_end: combineDateTime(r.date, r.time),
+        sessions
+      };
+    }catch(e){
+      console.warn('Konnte Renneintrag nicht verarbeiten, überspringe:', r && r.raceName, e);
+      return null;
+    }
+  }).filter(Boolean).sort((a,b) => new Date(a.date_start) - new Date(b.date_start));
+
+  sessionsByMeeting = {};
+  meetingsCache.forEach(m => { sessionsByMeeting[m.meeting_key] = m.sessions; });
+}
+function countdownLabel(dateStr){ const diff=new Date(dateStr)-new Date(); if(diff<=0) return null; const days=Math.ceil(diff/86400000); if(days<=0) return 'Heute'; if(days===1) return 'Morgen'; return `Noch ${days} Tage`; }
+function meetingStatus(m){
+  const sessions = sessionsByMeeting[m.meeting_key] || [];
+  const now = new Date();
+  const firstSession = sessions[0];
+  const lastEnd = sessions.length ? new Date(sessions[sessions.length-1].date_start).getTime() + 2*3600*1000 : 0;
+  const isDone = lastEnd && lastEnd < now.getTime();
+  const isLive = !isDone && firstSession && new Date(firstSession.date_start) <= now;
+  return { isDone, isLive, sessions };
+}
+function raceCardHtml(m, idx){
+  const { isDone, isLive, sessions } = meetingStatus(m);
+  const raceSession = sessions.find(s => s.session_type === 'Race') || sessions[sessions.length-1];
+  const cd = raceSession ? countdownLabel(raceSession.date_start) : null;
+  const statusHtml = isLive ? '<span class="status-chip live">LIVE</span>' : (isDone ? '<span class="status-chip done">Beendet</span>' : (cd ? `<span class="status-chip upcoming">${cd}</span>` : ''));
+  const sessionRows = sessions.slice(0,5).map(s => `<div class="session-row"><span class="sname">${s.session_name}</span><span class="stime">${fmtDayTime(s.date_start)}</span></div>`).join('');
+  return `<div class="race-card" data-key="${m.meeting_key}">
+    <div class="race-card-head"><div class="round-badge">${idx+1}</div>${flagWrapHtml(m.country_name)}<div class="race-card-title">${m.meeting_name.replace('Grand Prix','GP')}</div>${statusHtml}</div>
+    <div class="race-card-date">${fmtDate(m.date_start,{day:'2-digit',month:'long'})} – ${fmtDate(m.date_end,{day:'2-digit',month:'long'})} · ${m.circuit_display_name}</div>
+    <div class="race-card-body"><div class="session-list">${sessionRows}</div><div class="track-thumb">${trackImageHtml(m.circuit_short_name)}</div></div>
+  </div>`;
+}
+async function renderCalendar(){
+  const el = document.getElementById('calendarList');
+  try{
+    await loadCalendarData();
+    const withIdx = meetingsCache.map((m, idx) => ({ m, idx }));
+    const upcoming = withIdx.filter(x => !meetingStatus(x.m).isDone);
+    const done = withIdx.filter(x => meetingStatus(x.m).isDone).sort((a,b) => new Date(b.m.date_start) - new Date(a.m.date_start));
+    let html = upcoming.map(x => raceCardHtml(x.m, x.idx)).join('');
+    if(done.length){ html += `<div class="list-divider">Beendete Rennen</div>` + done.map(x => raceCardHtml(x.m, x.idx)).join(''); }
+    el.innerHTML = html;
+    el.querySelectorAll('.race-card').forEach(card => card.addEventListener('click', () => navigate('calendar/'+card.dataset.key)));
+  }catch(e){
+    el.innerHTML = errorCard('Kalender konnte nicht geladen werden (' + e.message + ').', renderCalendar);
+  }
+}
+
+/* ============================================================
+   RACE DETAIL (schedule + countdown + weather only — no results)
+============================================================ */
+function sessionIcon(){
+  return `<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>`;
+}
+async function openRaceDetail(meetingKey){
+  meetingKey = parseInt(meetingKey);
+  await loadCalendarData().catch(()=>{});
+  const meeting = (meetingsCache||[]).find(m => m.meeting_key === meetingKey);
+  const sessions = sessionsByMeeting[meetingKey] || [];
+  if(!meeting){ document.getElementById('raceTitle').textContent = 'Rennen nicht gefunden'; return; }
+
+  document.getElementById('raceHeroTrack').innerHTML = trackImageHtml(meeting.circuit_short_name, true);
+  document.getElementById('raceTitle').textContent = `${countryFlag(meeting.country_name)} ${meeting.meeting_name.replace('Grand Prix','GP')}`;
+  document.getElementById('raceLand').textContent = meeting.country_name;
+  document.getElementById('raceSub').textContent = meeting.circuit_display_name;
+  document.getElementById('raceDates').textContent = `${fmtDate(meeting.date_start,{day:'2-digit',month:'long'})} – ${fmtDate(meeting.date_end,{day:'2-digit',month:'long'})}`;
+
+  document.getElementById('raceInfoCard').innerHTML = `<h3>Weitere Informationen</h3>
+    <div class="info-row"><span class="k">Ort</span><span class="v">${meeting.location}</span></div>
+    <div class="info-row"><span class="k">Zu Kalender hinzufügen</span><span class="v"><a href="#" id="raceGCalLink" style="color:var(--blue)">Google Kalender ↗</a></span></div>`;
+  const raceSessionForCal = sessions.find(s=>s.session_type==='Race') || sessions[0];
+  if(raceSessionForCal){
+    document.getElementById('raceGCalLink').addEventListener('click', (e) => { e.preventDefault(); openGoogleCalendarLink(meeting, sessions); });
+  }
+
+  const stats = CIRCUIT_STATS[meeting.circuit_short_name];
+  const statsCard = document.getElementById('raceStatsCard');
+  if(stats){
+    const distance = (stats.laps && stats.lengthKm) ? (stats.laps * stats.lengthKm).toFixed(3) : null;
+    let rows = `<div class="info-row"><span class="k">Erster Grand Prix</span><span class="v">${stats.firstGP}</span></div>`;
+    rows += `<div class="info-row"><span class="k">Runden</span><span class="v">${stats.laps ?? '—'}</span></div>`;
+    rows += `<div class="info-row"><span class="k">Streckenlänge</span><span class="v">${stats.lengthKm ? stats.lengthKm.toFixed(3)+' km' : '—'}</span></div>`;
+    rows += `<div class="info-row"><span class="k">Renndistanz</span><span class="v">${distance ? distance+' km' : '—'}</span></div>`;
+    if(stats.record){
+      rows += `<div class="info-row"><span class="k">Rundenrekord</span><span class="v">${stats.record.time}</span></div>`;
+      rows += `<div class="info-row"><span class="k">Fahrer</span><span class="v">${stats.record.driver}</span></div>`;
+      rows += `<div class="info-row"><span class="k">Jahr</span><span class="v">${stats.record.year}</span></div>`;
+    }
+    statsCard.innerHTML = `<h3>Streckenstatistik</h3>${rows}`;
+    statsCard.style.display = 'block';
+  } else {
+    statsCard.style.display = 'none';
+  }
+
+  const now = new Date();
+  document.getElementById('sessionCardsList').innerHTML = sessions.map(s => {
+    const started = new Date(s.date_start) <= now;
+    const ended = new Date(s.date_start).getTime() + 2*3600*1000 < now.getTime();
+    const live = started && !ended;
+    const statusClass = live ? 'live' : (ended ? '' : 'upcoming');
+    return `<button class="schedule-row ${started?'':'disabled'}" data-key="${s.session_key}" data-started="${started?1:0}">
+      <span class="sr-left"><span class="sr-dot ${statusClass}"></span><span class="sr-name">${s.session_name}</span></span>
+      <span style="display:flex;align-items:center;gap:8px"><span class="sr-time">${fmtDayTime(s.date_start)}</span>${started ? '<svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:var(--text-faint);fill:none;stroke-width:2"><path d="M9 18l6-6-6-6"/></svg>' : ''}</span>
+    </button>`;
+  }).join('');
+  document.getElementById('sessionCardsList').querySelectorAll('.schedule-row').forEach(row => {
+    row.addEventListener('click', () => {
+      if(row.dataset.started !== '1') return;
+      navigate('calendar/'+meetingKey+'/'+row.dataset.key);
+    });
+  });
+
+  // Weather is a best-effort OpenF1 bonus: find the OpenF1 session with the
+  // closest start time to our most recent Jolpica session. If OpenF1 is
+  // unreachable (e.g. blocked on this network), the card simply stays hidden.
+  const weatherCard = document.getElementById('raceWeatherCard');
+  weatherCard.style.display = 'none';
+  const pastSessions = sessions.filter(s => new Date(s.date_start) <= now);
+  const wSession = pastSessions.length ? pastSessions[pastSessions.length-1] : null;
+  if(wSession){
+    try{
+      const openf1Key = await findOpenF1SessionKeyNear(wSession.date_start);
+      if(openf1Key){
+        const w = await getJSON(`${API_OPENF1}/weather?session_key=${openf1Key}`);
+        if(w.length){
+          const last = w[w.length-1];
+          weatherCard.style.display = 'block';
+          weatherCard.innerHTML = `<h3>Streckenwetter <span style="font-size:10px;color:var(--text-faint);font-weight:400">${wSession.session_name}</span></h3>
+            <div class="info-row"><span class="k">Luft</span><span class="v">${last.air_temperature}°C</span></div>
+            <div class="info-row"><span class="k">Strecke</span><span class="v">${last.track_temperature}°C</span></div>
+            <div class="info-row"><span class="k">Wind</span><span class="v">${last.wind_speed} m/s</span></div>
+            <div class="info-row"><span class="k">Luftfeuchtigkeit</span><span class="v">${last.humidity}%</span></div>
+            <div class="info-row"><span class="k">Regen</span><span class="v">${last.rainfall ? 'Ja' : 'Nein'}</span></div>`;
+        }
+      }
+    }catch(e){ /* optional bonus feature — OpenF1 may be unreachable on this network */ }
+  }
+}
+let _openf1SessionsPromise = null;
+async function findOpenF1SessionKeyNear(dateIso){
+  try{
+    if(!_openf1SessionsPromise) _openf1SessionsPromise = getJSON(`${API_OPENF1}/sessions?year=2026`);
+    const sessions = await _openf1SessionsPromise;
+    let best = null, bestDiff = Infinity;
+    sessions.forEach(s => { const diff = Math.abs(new Date(s.date_start) - new Date(dateIso)); if(diff < bestDiff){ bestDiff = diff; best = s; } });
+    return (best && bestDiff < 6*3600*1000) ? best.session_key : null;
+  }catch(e){ return null; }
+}
+
+function icsEscape(s){ return String(s).replace(/[,;]/g,'\\$&').replace(/\n/g,'\\n'); }
+function toICSDate(iso){ return new Date(iso).toISOString().replace(/[-:]/g,'').split('.')[0]+'Z'; }
+function openGoogleCalendarLink(meeting, sessions){
+  const raceSession = sessions.find(s=>s.session_type==='Race') || sessions[0];
+  const start = toICSDate(raceSession.date_start);
+  const end = toICSDate(new Date(new Date(raceSession.date_start).getTime()+2*3600*1000).toISOString());
+  const text = encodeURIComponent(meeting.meeting_name);
+  const details = encodeURIComponent('F1 Rennwochenende — ' + meeting.circuit_short_name);
+  const location = encodeURIComponent(meeting.location + ', ' + meeting.country_name);
+  window.open(`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${text}&dates=${start}/${end}&details=${details}&location=${location}`, '_blank', 'noopener');
+}
+async function exportCalendarICS(){
+  try{
+    await loadCalendarData();
+    let ics = 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//APEX1//F1 Kalender//DE\r\n';
+    meetingsCache.forEach(m => {
+      (sessionsByMeeting[m.meeting_key]||[]).forEach(s => {
+        const start = toICSDate(s.date_start);
+        const end = toICSDate(new Date(new Date(s.date_start).getTime()+2*3600*1000).toISOString());
+        ics += `BEGIN:VEVENT\r\nUID:${m.meeting_key}-${s.session_key}@apex1\r\nDTSTART:${start}\r\nDTEND:${end}\r\nSUMMARY:${icsEscape(m.meeting_name+' – '+s.session_name)}\r\nLOCATION:${icsEscape(m.location+', '+m.country_name)}\r\nDESCRIPTION:${icsEscape(s.session_name+' — '+m.circuit_short_name)}\r\nEND:VEVENT\r\n`;
+      });
+    });
+    ics += 'END:VCALENDAR\r\n';
+    const blob = new Blob([ics], {type:'text/calendar'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = 'f1-kalender-2026.ics'; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(()=>URL.revokeObjectURL(url), 3000);
+  }catch(e){ alert('Kalenderexport fehlgeschlagen: ' + e.message); }
+}
+
+/* ============================================================
+   SESSION DETAIL (own page per session, tailored per type)
+   Race / Qualifying / Sprint results come from Jolpica (confirmed reachable).
+   Practice sessions have no classification in Jolpica, so we attempt an
+   optional OpenF1 lap-time-based bonus, but never hard-depend on it.
+============================================================ */
+const sessionResultCache = {};
+
+function jolpicaDriverRow(d, color){
+  const name = `${d.givenName||''} ${d.familyName||''}`.trim();
+  return `<span class="team-bar" style="background:${color}"></span><span class="drv-name">${name}</span><span class="drv-team">${d.teamName||'—'}</span>`;
+}
+function statusPillFor(status){
+  if(!status || status === 'Finished' || /^\+\d+ Lap/.test(status)) return '';
+  return `<span class="pill dnf">${status}</span>`;
+}
+
+async function getRaceResults(round){
+  const key = 'race-'+round;
+  if(sessionResultCache[key]) return sessionResultCache[key];
+  const res = await getJSON(`${API_JOLPICA}/current/${round}/results.json`);
+  const race = res?.MRData?.RaceTable?.Races?.[0];
+  const results = (race?.Results || []).map(r => ({
+    position: parseInt(r.position), points: parseFloat(r.points), status: r.status,
+    time: r.Time?.time || null, fastestLap: r.FastestLap?.rank === '1',
+    driver: { ...r.Driver, teamName: r.Constructor?.name }
+  }));
+  const data = { results };
+  sessionResultCache[key] = data;
+  return data;
+}
+async function getQualifyingResults(round){
+  const key = 'quali-'+round;
+  if(sessionResultCache[key]) return sessionResultCache[key];
+  const res = await getJSON(`${API_JOLPICA}/current/${round}/qualifying.json`);
+  const race = res?.MRData?.RaceTable?.Races?.[0];
+  const results = (race?.QualifyingResults || []).map(r => ({
+    position: parseInt(r.position), q1: r.Q1 || null, q2: r.Q2 || null, q3: r.Q3 || null,
+    driver: { ...r.Driver, teamName: r.Constructor?.name }
+  }));
+  const data = { results };
+  sessionResultCache[key] = data;
+  return data;
+}
+async function getSprintResults(round){
+  const key = 'sprint-'+round;
+  if(sessionResultCache[key]) return sessionResultCache[key];
+  const res = await getJSON(`${API_JOLPICA}/current/${round}/sprint.json`);
+  const race = res?.MRData?.RaceTable?.Races?.[0];
+  const results = (race?.SprintResults || []).map(r => ({
+    position: parseInt(r.position), points: parseFloat(r.points), status: r.status,
+    time: r.Time?.time || null, fastestLap: false,
+    driver: { ...r.Driver, teamName: r.Constructor?.name }
+  }));
+  const data = { results };
+  sessionResultCache[key] = data;
+  return data;
+}
+async function getPracticeBonus(dateIso){
+  const openf1Key = await findOpenF1SessionKeyNear(dateIso);
+  if(!openf1Key) return null;
+  const [laps, drivers] = await Promise.all([
+    getJSON(`${API_OPENF1}/laps?session_key=${openf1Key}`),
+    getJSON(`${API_OPENF1}/drivers?session_key=${openf1Key}`)
+  ]);
+  const byNumber = {}; drivers.forEach(d => byNumber[d.driver_number] = d);
+  const bestByDriver = {}, lapCountByDriver = {};
+  laps.forEach(l => {
+    lapCountByDriver[l.driver_number] = (lapCountByDriver[l.driver_number]||0) + 1;
+    if(l.lap_duration == null) return;
+    const cur = bestByDriver[l.driver_number];
+    if(cur == null || l.lap_duration < cur) bestByDriver[l.driver_number] = l.lap_duration;
+  });
+  const arr = Object.entries(bestByDriver).map(([num,best]) => ({ num: parseInt(num), best, laps: lapCountByDriver[num]||0 }));
+  arr.sort((a,b) => a.best - b.best);
+  const leader = arr.length ? arr[0].best : null;
+  if(!arr.length) return null;
+  return arr.map((r,i) => {
+    const d = byNumber[r.num] || {};
+    return { position:i+1, time: i===0 ? formatLapTime(r.best) : '+'+(r.best-leader).toFixed(3)+'s', laps:r.laps,
+      driver: { givenName:(d.full_name||'').split(' ').slice(0,-1).join(' '), familyName:(d.full_name||'').split(' ').slice(-1)[0], teamName:d.team_name } };
+  });
+}
+
+async function openSessionDetail(meetingKey, sessionKey){
+  sessionKey = String(sessionKey);
+  await loadCalendarData().catch(()=>{});
+  const meeting = (meetingsCache||[]).find(m => m.meeting_key === parseInt(meetingKey));
+  const sessions = sessionsByMeeting[parseInt(meetingKey)] || [];
+  const session = sessions.find(s => String(s.session_key) === sessionKey);
+  const titleEl = document.getElementById('sessionDetailTitle');
+  const subEl = document.getElementById('sessionDetailSub');
+  const contentEl = document.getElementById('sessionDetailContent');
+  if(!session){ titleEl.textContent = 'Session nicht gefunden'; subEl.textContent=''; contentEl.innerHTML=''; return; }
+
+  titleEl.textContent = session.session_name;
+  subEl.textContent = `${meeting ? meeting.meeting_name.replace('Grand Prix','GP') : ''} · ${fmtDayTime(session.date_start)}`;
+
+  const now = new Date();
+  const started = new Date(session.date_start) <= now;
+  const ended = new Date(session.date_start).getTime() + 2*3600*1000 < now.getTime();
+  const isLive = started && !ended;
+
+  if(!started){ contentEl.innerHTML = '<div class="notice">Diese Session hat noch nicht stattgefunden.</div>'; return; }
+
+  contentEl.innerHTML = '<div class="loading"><span class="spin"></span>Lade Ergebnisse …</div>';
+  const type = (session.session_type||'').toLowerCase();
+  const isQuali = type === 'qualifying';
+  const isRace = type === 'race';
+  const isSprint = type === 'sprint';
+  const isPractice = type === 'practice';
+
+  async function load(){
+    try{
+      let tableHtml = '';
+
+      if(isQuali){
+        const { results } = await getQualifyingResults(meeting.round);
+        if(!results.length){ contentEl.innerHTML = '<div class="notice">Für diese Session liegt noch keine Klassifizierung vor (Jolpica aktualisiert meist innerhalb weniger Stunden nach Sessionende).</div>'; return; }
+        tableHtml = `<div class="card"><div class="table-scroll"><table class="tbl"><thead><tr><th>Pos</th><th>Fahrer</th><th>Q1</th><th>Q2</th><th>Q3</th></tr></thead><tbody>` +
+          results.map(r => `<tr><td class="pos-cell">${r.position??'–'}</td><td>${jolpicaDriverRow(r.driver, teamColor(r.driver.teamName))}</td><td>${r.q1||'—'}</td><td>${r.q2||'—'}</td><td>${r.q3||'—'}</td></tr>`).join('') +
+          `</tbody></table></div></div>`;
+      } else if(isRace || isSprint){
+        const { results } = isRace ? await getRaceResults(meeting.round) : await getSprintResults(meeting.round);
+        if(!results.length){ contentEl.innerHTML = '<div class="notice">Für diese Session liegt noch keine Klassifizierung vor (Jolpica aktualisiert meist innerhalb weniger Stunden nach Sessionende).</div>'; return; }
+        tableHtml = `<div class="card"><div class="table-scroll"><table class="tbl"><thead><tr><th>Pos</th><th>Fahrer</th><th>Zeit/Abstand</th><th>Punkte</th><th>Status</th></tr></thead><tbody>` +
+          results.map(r => {
+            const flTag = r.fastestLap ? ' <span class="pill fl">FL</span>' : '';
+            return `<tr><td class="pos-cell">${r.position??'–'}</td><td>${jolpicaDriverRow(r.driver, teamColor(r.driver.teamName))}</td>
+              <td class="gap-cell">${r.time || '—'}${flTag}</td>
+              <td>${r.points ? '<span class="pill pts">'+r.points+' PTS</span>' : '—'}</td><td>${statusPillFor(r.status)}</td></tr>`;
+          }).join('') + `</tbody></table></div></div>` +
+          `<div class="notice"><span>ⓘ</span><span>Punkte, Zeiten und Status direkt von Jolpica. "FL" markiert die schnellste Rennrunde.</span></div>`;
+      } else if(isPractice){
+        let bonus = null;
+        try{ bonus = await getPracticeBonus(session.date_start); }catch(e){ /* optional */ }
+        if(!bonus){
+          contentEl.innerHTML = '<div class="notice">Für Trainingssessions liefert unsere Hauptdatenquelle (Jolpica) keine Ergebnisse. Die optionale Zusatzquelle (OpenF1) für Trainingszeiten ist auf deinem aktuellen Netzwerk nicht erreichbar.</div>';
+          return;
+        }
+        tableHtml = `<div class="card"><div class="table-scroll"><table class="tbl"><thead><tr><th>Pos</th><th>Fahrer</th><th>Zeit/Abstand</th><th>Runden</th></tr></thead><tbody>` +
+          bonus.map(r => `<tr><td class="pos-cell">${r.position}</td><td>${jolpicaDriverRow(r.driver, teamColor(r.driver.teamName))}</td><td class="gap-cell">${r.time}</td><td>${r.laps}</td></tr>`).join('') +
+          `</tbody></table></div></div>` +
+          `<div class="notice"><span>ⓘ</span><span>Trainingszeiten stammen aus der optionalen OpenF1-Zusatzquelle (echte Rundenzeiten), da Jolpica keine Trainingsdaten führt.</span></div>`;
+      }
+      contentEl.innerHTML = tableHtml;
+    }catch(e){
+      contentEl.innerHTML = errorCard('Ergebnisse konnten nicht geladen werden (' + e.message + ').', load);
+    }
+  }
+  await load();
+
+  if(isLive){
+    contentEl.insertAdjacentHTML('afterbegin', '<div class="status-chip live" style="margin-bottom:12px;display:inline-block">🔴 LIVE — Ergebnisse erscheinen meist erst nach Sessionende</div>');
+  }
+}
+
+/* ============================================================
+   DRIVERS
+============================================================ */
+let driverStandingsCache = null, teamStandingsCache = null;
+async function loadStandings(){
+  if(driverStandingsCache && teamStandingsCache) return;
+  const [dRes, tRes] = await Promise.all([
+    getJSON(`${API_JOLPICA}/current/driverstandings.json`),
+    getJSON(`${API_JOLPICA}/current/constructorstandings.json`)
+  ]);
+  driverStandingsCache = dRes?.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings || [];
+  teamStandingsCache = tRes?.MRData?.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings || [];
+}
+let openf1DriversByNumber = {};
+async function loadOpenF1DriverPhotos(){
+  if(Object.keys(openf1DriversByNumber).length) return;
+  try{
+    const sessions = await getJSON(`${API_OPENF1}/sessions?year=2026`);
+    const now = new Date();
+    const past = sessions.filter(s => new Date(s.date_start) <= now).sort((a,b) => new Date(b.date_start)-new Date(a.date_start));
+    const latest = past[0] || sessions[sessions.length-1];
+    if(!latest) return;
+    const drivers = await getJSON(`${API_OPENF1}/drivers?session_key=${latest.session_key}`);
+    drivers.forEach(d => openf1DriversByNumber[d.driver_number] = d);
+  }catch(e){ /* photos optional — OpenF1 may be unreachable on this network */ }
+}
+function avatarHtml(number, name, color, size){
+  size = size || 44;
+  const photo = openf1DriversByNumber[number];
+  const initials = (name||'??').split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  if(photo && photo.headshot_url){
+    return `<img class="avatar" style="width:${size}px;height:${size}px" src="${photo.headshot_url}" alt="${name}"
+      onerror="this.outerHTML='<div class=\\'avatar-fallback\\' style=\\'width:${size}px;height:${size}px;background:${color}\\'>${initials}</div>'">`;
+  }
+  return `<div class="avatar-fallback" style="width:${size}px;height:${size}px;background:${color}">${initials}</div>`;
+}
+async function renderDrivers(){
+  const el = document.getElementById('driversList');
+  try{
+    await Promise.all([loadStandings(), loadOpenF1DriverPhotos()]);
+    el.innerHTML = driverStandingsCache.map(d => {
+      const team = d.Constructors?.[0]?.name || '—';
+      const color = teamColor(team);
+      const num = d.Driver.permanentNumber || '';
+      const name = `${d.Driver.givenName} ${d.Driver.familyName}`;
+      const fav = isFavDriver(d.Driver.driverId);
+      return `<div class="person-row ${fav?'fav':''}" data-id="${d.Driver.driverId}">
+        <span class="rank-num">${d.position}</span>
+        ${avatarHtml(num, name, color)}
+        <div class="person-info"><div class="person-name">${name}</div>
+          <div class="person-tags"><span class="tag-pill">#${num||'—'}</span><span class="tag-pill" style="color:${color}">${team}</span></div></div>
+        <div class="person-stats">
+          <button class="star-btn ${fav?'on':''}" data-fav="${d.Driver.driverId}"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01z"/></svg></button>
+          <div><div class="person-pts">${d.points}</div><div class="person-sub">PUNKTE</div></div>
+        </div>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('.person-row').forEach(row => row.addEventListener('click', (e) => { if(e.target.closest('.star-btn')) return; navigate('drivers/'+row.dataset.id); }));
+    el.querySelectorAll('.star-btn').forEach(btn => btn.addEventListener('click', (e) => { e.stopPropagation(); toggleFavDriver(btn.dataset.fav); renderDrivers(); }));
+  }catch(e){
+    el.innerHTML = errorCard('Fahrer konnten nicht geladen werden (' + e.message + ').', renderDrivers);
+  }
+}
+async function openDriverDetail(driverId){
+  await loadStandings().catch(()=>{});
+  await loadOpenF1DriverPhotos().catch(()=>{});
+  const entry = (driverStandingsCache||[]).find(d => d.Driver.driverId === driverId);
+  if(!entry){ document.getElementById('driverHero').innerHTML = '<div class="notice">Fahrer nicht gefunden.</div>'; return; }
+  const team = entry.Constructors?.[0]?.name || '—';
+  const color = teamColor(team);
+  const num = entry.Driver.permanentNumber || '';
+  const name = `${entry.Driver.givenName} ${entry.Driver.familyName}`;
+  const photo = openf1DriversByNumber[num];
+  const fav = isFavDriver(driverId);
+
+  document.getElementById('driverHero').innerHTML = `
+    <button class="star-btn detail-fav-btn ${fav?'on':''}" id="driverFavBtn"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01z"/></svg></button>
+    ${photo && photo.headshot_url
+      ? `<img class="detail-avatar" src="${photo.headshot_url}" alt="${name}" onerror="this.outerHTML='<div class=\\'detail-avatar-fallback\\' style=\\'background:${color}\\'>${name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>'">`
+      : `<div class="detail-avatar-fallback" style="background:${color}">${name.split(' ').map(w=>w[0]).join('').slice(0,2)}</div>`}
+    <div class="detail-name">${name}</div>
+    <div class="detail-meta">${entry.Driver.nationality || ''} · #${num||'—'} · <span style="color:${color}">${team}</span></div>`;
+  document.getElementById('driverFavBtn').addEventListener('click', () => { toggleFavDriver(driverId); openDriverDetail(driverId); });
+
+  const dob = entry.Driver.dateOfBirth;
+  let ageStr = '—';
+  if(dob){
+    const b = new Date(dob), now = new Date();
+    let age = now.getFullYear() - b.getFullYear();
+    if(now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) age--;
+    ageStr = age + ' Jahre';
+  }
+  document.getElementById('driverProfileCard').innerHTML = `<h3>Profil</h3>
+    <div class="info-row"><span class="k">Geburtsdatum</span><span class="v">${dob ? fmtDate(dob,{day:'2-digit',month:'long',year:'numeric'}) : '—'}</span></div>
+    <div class="info-row"><span class="k">Alter</span><span class="v">${ageStr}</span></div>
+    <div class="info-row"><span class="k">Nationalität</span><span class="v">${entry.Driver.nationality || '—'}</span></div>
+    <div class="info-row"><span class="k">Startnummer</span><span class="v">#${num || '—'}</span></div>`;
+
+  document.getElementById('driverStats').innerHTML = `
+    <div class="stat-tile"><div class="v">${entry.position}</div><div class="l">Position</div></div>
+    <div class="stat-tile"><div class="v">${entry.points}</div><div class="l">Punkte</div></div>
+    <div class="stat-tile"><div class="v">${entry.wins}</div><div class="l">Siege</div></div>
+    <div class="stat-tile" id="driverPodiumsTile"><div class="v">–</div><div class="l">Podien</div></div>`;
+
+  const resultsCard = document.getElementById('driverResultsCard');
+  resultsCard.innerHTML = '<div class="loading"><span class="spin"></span>Lade Saisonergebnisse …</div>';
+  try{
+    const res = await getJSON(`${API_JOLPICA}/current/drivers/${driverId}/results.json?limit=100`);
+    const races = res?.MRData?.RaceTable?.Races || [];
+    const podiums = races.filter(r => r.Results && parseInt(r.Results[0].position) <= 3).length;
+    document.getElementById('driverPodiumsTile').innerHTML = `<div class="v">${podiums}</div><div class="l">Podien</div>`;
+    resultsCard.innerHTML = `<h3>Ergebnisse ${new Date().getFullYear()}</h3>` + races.map(r => {
+      const res0 = r.Results[0];
+      return `<div class="info-row"><span class="k">${r.raceName.replace('Grand Prix','GP')}</span><span class="v">P${res0.position} · ${res0.points} Pkt</span></div>`;
+    }).join('') || '<div class="info-row"><span class="k">Keine Ergebnisse gefunden</span></div>';
+  }catch(e){
+    resultsCard.innerHTML = errorCard('Saisonergebnisse konnten nicht geladen werden.', () => openDriverDetail(driverId));
+  }
+}
+
+/* ============================================================
+   TEAMS
+============================================================ */
+async function renderTeams(){
+  const el = document.getElementById('teamsList');
+  try{
+    await loadStandings();
+    el.innerHTML = teamStandingsCache.map(t => {
+      const color = teamColor(t.Constructor.name);
+      const initials = t.Constructor.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+      const fav = isFavTeam(t.Constructor.constructorId);
+      return `<div class="person-row ${fav?'fav':''}" data-id="${t.Constructor.constructorId}">
+        <span class="rank-num">${t.position}</span>
+        <div class="team-badge" style="background:${color}">${initials}</div>
+        <div class="person-info"><div class="person-name">${t.Constructor.name}</div><div class="person-tags"><span class="tag-pill">${t.wins} Siege</span></div></div>
+        <div class="person-stats">
+          <button class="star-btn ${fav?'on':''}" data-fav="${t.Constructor.constructorId}"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01z"/></svg></button>
+          <div><div class="person-pts">${t.points}</div><div class="person-sub">PUNKTE</div></div>
+        </div>
+      </div>`;
+    }).join('');
+    el.querySelectorAll('.person-row').forEach(row => row.addEventListener('click', (e) => { if(e.target.closest('.star-btn')) return; navigate('teams/'+row.dataset.id); }));
+    el.querySelectorAll('.star-btn').forEach(btn => btn.addEventListener('click', (e) => { e.stopPropagation(); toggleFavTeam(btn.dataset.fav); renderTeams(); }));
+  }catch(e){
+    el.innerHTML = errorCard('Teams konnten nicht geladen werden (' + e.message + ').', renderTeams);
+  }
+}
+async function openTeamDetail(constructorId){
+  await loadStandings().catch(()=>{});
+  const entry = (teamStandingsCache||[]).find(t => t.Constructor.constructorId === constructorId);
+  if(!entry){ document.getElementById('teamHero').innerHTML = '<div class="notice">Team nicht gefunden.</div>'; return; }
+  const color = teamColor(entry.Constructor.name);
+  const initials = entry.Constructor.name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase();
+  const fav = isFavTeam(constructorId);
+
+  document.getElementById('teamHero').innerHTML = `
+    <button class="star-btn detail-fav-btn ${fav?'on':''}" id="teamFavBtn"><svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87L18.18 21 12 17.77 5.82 21 7 14.14l-5-4.87 6.91-1.01z"/></svg></button>
+    <div class="detail-avatar-fallback" style="background:${color};border-radius:22px">${initials}</div>
+    <div class="detail-name">${entry.Constructor.name}</div>
+    <div class="detail-meta">${entry.Constructor.nationality||''}</div>`;
+  document.getElementById('teamFavBtn').addEventListener('click', () => { toggleFavTeam(constructorId); openTeamDetail(constructorId); });
+
+  document.getElementById('teamStats').innerHTML = `
+    <div class="stat-tile"><div class="v">${entry.position}</div><div class="l">Position</div></div>
+    <div class="stat-tile"><div class="v">${entry.points}</div><div class="l">Punkte</div></div>
+    <div class="stat-tile"><div class="v">${entry.wins}</div><div class="l">Siege</div></div>
+    <div class="stat-tile"><div class="v">–</div><div class="l">Podien</div></div>`;
+
+  const facts = TEAM_FACTS[entry.Constructor.name];
+  const factsCard = document.getElementById('teamFactsCard');
+  if(facts){
+    factsCard.style.display = 'block';
+    factsCard.innerHTML = `<h3>Team-Eckdaten</h3>
+      <div class="info-row"><span class="k">Gegründet</span><span class="v">${facts.founded}</span></div>
+      <div class="info-row"><span class="k">Standort</span><span class="v">${facts.base}</span></div>
+      <div class="info-row"><span class="k">Motor</span><span class="v">${facts.engine}</span></div>
+      <div class="info-row"><span class="k">Teamchef</span><span class="v">${facts.principal}</span></div>
+      <div class="info-row"><span class="k">WM-Titel (Konstrukteure)</span><span class="v">${facts.titles}</span></div>
+      <p style="font-size:12.5px;color:var(--text-dim);line-height:1.6;margin-top:10px">${facts.history}</p>
+      <div class="notice" style="margin-top:10px"><span>ⓘ</span><span>Manuell hinterlegte allgemeine Fakten (Stand ca. Anfang 2025), keine Live-Daten. Der Teamchef kann sich inzwischen geändert haben.</span></div>`;
+  } else { factsCard.style.display = 'none'; }
+
+  const roster = (driverStandingsCache||[]).filter(d => (d.Constructors||[]).some(c => c.constructorId === constructorId));
+  document.getElementById('teamRosterCard').innerHTML = `<h3>Fahrer</h3>` + roster.map(d =>
+    `<div class="info-row"><span class="k">${d.Driver.givenName} ${d.Driver.familyName}</span><span class="v">${d.points} Pkt</span></div>`
+  ).join('') || '<div class="info-row"><span class="k">Keine Fahrer gefunden</span></div>';
+
+  const resultsCard = document.getElementById('teamResultsCard');
+  resultsCard.innerHTML = '<div class="loading"><span class="spin"></span>Lade Saisonergebnisse …</div>';
+  try{
+    const res = await getJSON(`${API_JOLPICA}/current/constructors/${constructorId}/results.json?limit=100`);
+    const races = res?.MRData?.RaceTable?.Races || [];
+    resultsCard.innerHTML = `<h3>Ergebnisse ${new Date().getFullYear()}</h3>` + races.map(r => {
+      const best = r.Results.slice().sort((a,b)=>parseInt(a.position)-parseInt(b.position))[0];
+      return `<div class="info-row"><span class="k">${r.raceName.replace('Grand Prix','GP')}</span><span class="v">P${best.position} (bestes Auto)</span></div>`;
+    }).join('') || '<div class="info-row"><span class="k">Keine Ergebnisse gefunden</span></div>';
+  }catch(e){
+    resultsCard.innerHTML = errorCard('Saisonergebnisse konnten nicht geladen werden.', () => openTeamDetail(constructorId));
+  }
+}
+
+/* ============================================================
+   NEWS — bewusst minimal: eine Quelle, ein Proxy (nötig, da der
+   Feed kein CORS für Browser erlaubt), Karten mit Bild+Titel,
+   Klick = direkte Weiterleitung zur Originalseite.
+   Fallback-Kette: eigenes Backend → Motorsport-Total → Motorsport.com →
+   zuletzt gecachte News → Fehlermeldung.
+============================================================ */
+const NEWS_SOURCES = [
+  { url: 'https://www.motorsport-total.com/rss/rss_formel-1.xml', label: 'Motorsport-Total' },
+  { url: 'https://www.motorsport.com/rss/f1/news/', label: 'Motorsport.com' },
+];
+const NEWS_PROXY = (u) => 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(u);
+const NEWS_CACHE_KEY = 'apex1-news-cache-v2';
+
+function parseRSS(xmlText){
+  const blocks = xmlText.split(/<item[\s>]/i).slice(1).map(s => s.split(/<\/item>/i)[0]);
+  const clean = (s) => (s||'').replace(/^<!\[CDATA\[/,'').replace(/\]\]>$/,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").trim();
+  return blocks.map(block => {
+    const get = (tag) => { const m = block.match(new RegExp('<'+tag+'[^>]*>([\\s\\S]*?)<\\/'+tag+'>','i')); return m ? m[1] : ''; };
+    const title = clean(get('title'));
+    const link = clean(get('link'));
+    const pubDate = clean(get('pubDate'));
+    const descRaw = clean(get('description'));
+    let img = '';
+    let m = block.match(/<enclosure[^>]*url="([^"]+)"/i) || block.match(/<media:content[^>]*url="([^"]+)"/i) || block.match(/<media:thumbnail[^>]*url="([^"]+)"/i);
+    if(m) img = m[1];
+    if(!img){ const mi = descRaw.match(/<img[^>]*src="([^"]+)"/i); if(mi) img = mi[1]; }
+    // Motorsport-Total liefert oft kleine Vorschaubilder (z.B. ..._w100_h100...) —
+    // wir tauschen die Größenangabe gegen eine HD-Variante, falls vorhanden.
+    if(img) img = img.replace(/_w\d+_h\d+/, '_w1200_h600');
+    return { title, link, pubDate, img };
+  }).filter(it => it.title && it.link);
+}
+function newsArtFallback(seed, uid){
+  const gid = 'ng'+uid;
+  return `<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3671C6"/><stop offset="100%" stop-color="#27F4D2"/></linearGradient></defs><rect width="400" height="220" fill="url(#${gid})"/>${Array.from({length:7}).map((_,i)=>`<line x1="${-30+i*70}" y1="240" x2="${80+i*70}" y2="-20" stroke="rgba(255,255,255,0.13)" stroke-width="14"/>`).join('')}<circle cx="${60+seed*22}" cy="${150-seed*10}" r="60" fill="rgba(255,255,255,0.10)"/></svg>`;
+}
+window.__newsArtFallback = (i) => newsArtFallback(i, 'fb'+i+Math.random());
+
+function newsDateTime(pubDate){
+  try{
+    const d = new Date(pubDate);
+    const date = d.toLocaleDateString('de-DE', {day:'2-digit', month:'2-digit', year:'numeric'});
+    const time = d.toLocaleTimeString('de-DE', {hour:'2-digit', minute:'2-digit'});
+    return `${date} • ${time}`;
+  }catch(e){ return ''; }
+}
+function loadNewsFromLocalCache(){
+  try{ const raw = localStorage.getItem(NEWS_CACHE_KEY); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
+}
+function saveNewsToLocalCache(items, label){
+  try{ localStorage.setItem(NEWS_CACHE_KEY, JSON.stringify({ items, label, savedAt: Date.now() })); }catch(e){ /* Speicher voll — unkritisch */ }
+}
+
+async function fetchFromOwnBackend(){
+  const base = getNewsBackendUrl();
+  if(!base) return null; // nicht konfiguriert — normal, kein Fehler
+  const res = await fetch(base + '/api/v1/news');
+  if(!res.ok) throw new Error('Backend HTTP ' + res.status);
+  const data = await res.json();
+  if(!Array.isArray(data) || !data.length) throw new Error('Backend lieferte keine Artikel');
+  return data.map(n => ({ title: n.title, link: n.link, pubDate: n.published_at, img: n.image_url || '' }));
+}
+
+let newsRenderedOnce = false;
+
+async function renderNews(){
+  const el = document.getElementById('newsFeed');
+  if(newsRenderedOnce && el.dataset.filled === '1') return; // schon geladen, kein doppelter Aufruf
+  el.innerHTML = '<div class="skeleton skeleton-card" style="height:360px;border-radius:30px"></div><div class="skeleton skeleton-card" style="height:360px;border-radius:30px"></div>';
+
+  let items = null;
+  let sourceLabel = 'Motorsport-Total';
+  let stale = false;
+
+  // 1) Eigenes Backend, falls in den Einstellungen konfiguriert
+  try{
+    const backendItems = await fetchFromOwnBackend();
+    if(backendItems){ items = backendItems; sourceLabel = 'Eigenes Backend'; }
+  }catch(e){ /* Backend konfiguriert aber gerade down — weiter zur RSS-Kette */ }
+
+  // 2) Quelle A → Quelle B, jeweils über Proxy
+  if(!items){
+    for(const source of NEWS_SOURCES){
+      try{
+        const res = await fetch(NEWS_PROXY(source.url));
+        if(!res.ok) continue;
+        const text = await res.text();
+        const parsed = parseRSS(text);
+        if(parsed.length){ items = parsed; sourceLabel = source.label; break; }
+      }catch(e){ /* nächste Quelle versuchen */ }
+    }
+  }
+
+  // 3) Alle Live-Quellen down → letzter gecachter Stand
+  if(!items){
+    const cached = loadNewsFromLocalCache();
+    if(cached && cached.items && cached.items.length){ items = cached.items; sourceLabel = cached.label; stale = true; }
+  }
+
+  if(!items){
+    el.innerHTML = errorCard('News konnten gerade nicht geladen werden.', renderNews) +
+      `<div style="text-align:center;margin-top:14px"><a class="btn-filled" href="https://www.motorsport-total.com/formel-1/news" target="_blank" rel="noopener">Motorsport-Total direkt öffnen ↗</a></div>`;
+    return;
+  }
+
+  if(!stale) saveNewsToLocalCache(items, sourceLabel);
+  newsRenderedOnce = true;
+  el.dataset.filled = '1';
+
+  const staleNotice = stale ? `<div class="notice" style="margin-bottom:16px"><span>ⓘ</span><span>Live-Quellen gerade nicht erreichbar — zeige den zuletzt gespeicherten Stand.</span></div>` : '';
+  el.innerHTML = staleNotice + items.map((n,i) => `<a class="news-card" href="${n.link}" target="_blank" rel="noopener">
+      <div class="news-img">${n.img ? `<img src="${n.img}" alt="" loading="lazy" onerror="this.outerHTML=window.__newsArtFallback(${i})">` : newsArtFallback(i,'feed'+i)}<span class="news-badge">NEWS</span></div>
+      <div class="news-body">
+        <div class="news-title">${n.title}</div>
+        <div class="news-datetime">${newsDateTime(n.pubDate)}</div>
+        <div class="news-source-label">Quelle</div>
+        <div class="news-source-value">${sourceLabel}</div>
+      </div></a>`).join('');
+}
+
+/* ============================================================
+   WORLD MAP (Leaflet + OpenStreetMap — real, free, keyless)
+============================================================ */
+let leafletMap = null;
+async function initWorldMap(){
+  const container = document.getElementById('mapContainer');
+  try{
+    await loadCalendarData();
+    if(leafletMap){ setTimeout(() => leafletMap.invalidateSize(), 200); return; }
+    container.innerHTML = '';
+    leafletMap = L.map(container, {worldCopyJump:true}).setView([25,15], 2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap-Mitwirkende', maxZoom: 18
+    }).addTo(leafletMap);
+    meetingsCache.forEach(m => {
+      if(!m.lat || !m.lon || isNaN(m.lat) || isNaN(m.lon)) return;
+      const marker = L.marker([m.lat, m.lon]).addTo(leafletMap);
+      marker.bindPopup(`<div class="map-popup"><b>${countryFlag(m.country_name)} ${m.meeting_name.replace('Grand Prix','GP')}</b>${m.circuit_display_name}<br>${fmtDate(m.date_start,{day:'2-digit',month:'long'})}<br><a href="#/calendar/${m.meeting_key}">Zur Rennübersicht →</a></div>`);
+    });
+    setTimeout(() => leafletMap.invalidateSize(), 200);
+  }catch(e){
+    container.innerHTML = errorCard('Karte konnte nicht geladen werden (' + e.message + ').', initWorldMap);
+  }
+}
+
+/* ============================================================
+   TYRE + FLAG GUIDES (static factual content)
+============================================================ */
+const TYRES = [
+  {name:'Weich (Soft)', color:'#FF3333', textColor:'#fff', desc:'Schnellste Rundenzeiten, aber höchster Verschleiß. Meist für Qualifying und kurze Stints.'},
+  {name:'Medium', color:'#FFD400', textColor:'#222', desc:'Ausgewogener Kompromiss aus Tempo und Haltbarkeit — der meistgenutzte Reifen im Rennen.'},
+  {name:'Hart (Hard)', color:'#F0F0F0', textColor:'#222', desc:'Langlebigster Trockenreifen, aber am langsamsten. Für lange Stints bei hohen Temperaturen.'},
+  {name:'Intermediate', color:'#43B02A', textColor:'#fff', desc:'Für leicht nasse bis feuchte Strecken zwischen Trocken- und Regenbedingungen.'},
+  {name:'Regen (Full Wet)', color:'#1E6FD9', textColor:'#fff', desc:'Für starken Regen mit stehendem Wasser, leitet am meisten Wasser ab.'},
+];
+function renderTyreGuide(){
+  document.getElementById('tyreList').innerHTML = TYRES.map(t => `<div class="tyre-row">
+    <div class="tyre-swatch" style="background:${t.color};color:${t.textColor}">${t.name[0]}</div>
+    <div><div style="font-weight:700;font-size:14px">${t.name}</div><div style="font-size:12.5px;color:var(--text-dim);margin-top:2px">${t.desc}</div></div>
+  </div>`).join('');
+}
+const FLAGS = [
+  {name:'Grüne Flagge', color:'#22C55E', text:'#fff', desc:'Strecke ist frei — normales Renntempo wieder erlaubt.'},
+  {name:'Gelbe Flagge', color:'#FBBF24', text:'#222', desc:'Gefahr voraus — überholen verboten, Tempo reduzieren.'},
+  {name:'Doppelt Gelb', color:'#FBBF24', text:'#222', desc:'Erhöhte Gefahr — deutlich verlangsamen, ggf. anhalten bereit sein.'},
+  {name:'Rote Flagge', color:'#EF4444', text:'#fff', desc:'Session sofort abgebrochen — alle Fahrer kehren langsam an die Box zurück.'},
+  {name:'Blaue Flagge', color:'#3B82F6', text:'#fff', desc:'Ein schnelleres Auto nähert sich — Platz machen zum Überholen lassen.'},
+  {name:'Schwarze Flagge', color:'#111827', text:'#fff', desc:'Disqualifikation — sofort an die Box kommen.'},
+  {name:'Schwarz-Orange', color:'#F97316', text:'#111', desc:'Technischer Defekt am Auto — zur Reparatur an die Box kommen.'},
+  {name:'Schwarz-Weiß', color:'#9CA3AF', text:'#111', desc:'Verwarnung für unsportliches Verhalten.'},
+  {name:'Karierte Flagge', color:'#E5E7EB', text:'#111', desc:'Session bzw. Rennen ist beendet.'},
+];
+function renderFlagGuide(){
+  document.getElementById('flagList').innerHTML = FLAGS.map(f => `<div class="tyre-row">
+    <div class="flag-swatch" style="background:${f.color};color:${f.text}">FLAG</div>
+    <div><div style="font-weight:700;font-size:14px">${f.name}</div><div style="font-size:12.5px;color:var(--text-dim);margin-top:2px">${f.desc}</div></div>
+  </div>`).join('');
+}
+
+/* ============================================================
+   GLOBAL SEARCH
+============================================================ */
+const searchOverlay = document.getElementById('searchOverlay');
+document.getElementById('searchBtn').addEventListener('click', async () => {
+  searchOverlay.style.display = 'flex';
+  document.getElementById('searchInput').focus();
+  await Promise.all([loadCalendarData().catch(()=>{}), loadStandings().catch(()=>{})]);
+});
+document.getElementById('searchClose').addEventListener('click', () => { searchOverlay.style.display = 'none'; document.getElementById('searchInput').value=''; document.getElementById('searchResults').innerHTML=''; });
+let _searchDebounce = null;
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  clearTimeout(_searchDebounce);
+  const val = e.target.value;
+  _searchDebounce = setTimeout(() => runSearch(val), 150);
+});
+function runSearch(q){
+  const el = document.getElementById('searchResults');
+  q = q.trim().toLowerCase();
+  if(q.length < 2){ el.innerHTML = '<div class="section-sub">Mindestens 2 Zeichen eingeben …</div>'; return; }
+  let html = '';
+  const races = (meetingsCache||[]).filter(m => m.meeting_name.toLowerCase().includes(q) || m.circuit_short_name.toLowerCase().includes(q) || m.country_name.toLowerCase().includes(q));
+  const drivers = (driverStandingsCache||[]).filter(d => `${d.Driver.givenName} ${d.Driver.familyName}`.toLowerCase().includes(q));
+  const teams = (teamStandingsCache||[]).filter(t => t.Constructor.name.toLowerCase().includes(q));
+  if(races.length){ html += '<div class="search-group-title">Rennen</div>' + races.map(m => `<div class="race-card" data-nav="calendar/${m.meeting_key}" style="padding:12px 14px;margin-bottom:8px"><div class="race-card-title">${countryFlag(m.country_name)} ${m.meeting_name.replace('Grand Prix','GP')}</div><div class="race-card-date" style="margin:4px 0 0">${m.circuit_display_name}</div></div>`).join(''); }
+  if(drivers.length){ html += '<div class="search-group-title">Fahrer</div>' + drivers.map(d => `<div class="person-row" data-nav="drivers/${d.Driver.driverId}" style="padding:10px 14px"><div class="person-info"><div class="person-name">${d.Driver.givenName} ${d.Driver.familyName}</div></div></div>`).join(''); }
+  if(teams.length){ html += '<div class="search-group-title">Teams</div>' + teams.map(t => `<div class="person-row" data-nav="teams/${t.Constructor.constructorId}" style="padding:10px 14px"><div class="person-info"><div class="person-name">${t.Constructor.name}</div></div></div>`).join(''); }
+  el.innerHTML = html || '<div class="section-sub">Keine Treffer.</div>';
+  el.querySelectorAll('[data-nav]').forEach(node => node.addEventListener('click', () => {
+    searchOverlay.style.display = 'none';
+    navigate(node.dataset.nav);
+  }));
+}
+
+/* ================= PWA ================= */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', () => { navigator.serviceWorker.register('service-worker.js').catch(()=>{}); });
+}
+
+/* ================= init ================= */
+(function init(){
+  if(!location.hash) location.replace(location.pathname + location.search + '#/calendar');
+  Promise.all([ renderCalendar(), renderDrivers(), renderTeams(), renderNews() ]).catch(()=>{});
+  renderRoute();
+})();
+</script>
+</body>
+</html>
